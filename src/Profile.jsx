@@ -62,8 +62,12 @@ export default function Profile({ session, lang = "en" }) {
     jobseeker: isKhmer ? "អ្នកស្វែងរកការងារ" : "Job Seeker"
   };
 
+  // LOAD PROFILE AND NETWORK DATA
   const loadData = async () => {
-    if (!userId) return;
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
 
     setLoading(true);
 
@@ -74,7 +78,7 @@ export default function Profile({ session, lang = "en" }) {
       .maybeSingle();
 
     if (error) {
-      console.error(error.message);
+      console.error("Profile loading error:", error.message);
       setLoading(false);
       return;
     }
@@ -130,6 +134,14 @@ export default function Profile({ session, lang = "en" }) {
         .limit(50)
     ]);
 
+    if (followingResult.error) {
+      console.error(followingResult.error.message);
+    }
+
+    if (peopleResult.error) {
+      console.error(peopleResult.error.message);
+    }
+
     setFollowing(
       (followingResult.data || []).map(row => row.following_id)
     );
@@ -145,41 +157,57 @@ export default function Profile({ session, lang = "en" }) {
     loadData();
   }, [userId]);
 
+  // SAVE PROFILE - UPDATE ONLY
   const saveProfile = async () => {
     if (!form.display_name.trim()) {
-      alert(isKhmer ? "សូមបញ្ចូលឈ្មោះរបស់អ្នក" : "Please enter your name");
+      alert(
+        isKhmer
+          ? "សូមបញ្ចូលឈ្មោះរបស់អ្នក"
+          : "Please enter your name"
+      );
       return;
     }
+
+    if (!userId) return;
 
     setSaving(true);
 
     const { data, error } = await supabase
       .from("profiles")
-      .upsert(
-        {
-          id: userId,
-          display_name: form.display_name.trim(),
-          bio: form.bio.trim(),
-          location: form.location.trim(),
-          user_type: form.user_type,
-          updated_at: new Date().toISOString()
-        },
-        { onConflict: "id" }
-      )
+      .update({
+        display_name: form.display_name.trim(),
+        bio: form.bio.trim(),
+        location: form.location.trim(),
+        user_type: form.user_type,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", userId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) {
       alert(error.message);
+    } else if (!data) {
+      alert(
+        isKhmer
+          ? "រកមិនឃើញប្រវត្តិរូបក្នុង Database ទេ។ សូមពិនិត្យ Auth Profile Trigger។"
+          : "Profile record not found. Please check the Auth Profile Trigger."
+      );
     } else {
       setProfile(prev => ({ ...prev, ...data }));
       setEditing(false);
-      alert(isKhmer ? "រក្សាទុកបានជោគជ័យ!" : "Profile updated successfully!");
+
+      alert(
+        isKhmer
+          ? "រក្សាទុកបានជោគជ័យ!"
+          : "Profile updated successfully!"
+      );
     }
 
     setSaving(false);
   };
 
+  // UPLOAD AVATAR - UPDATE ONLY
   const uploadAvatar = async (event) => {
     const file = event.target.files?.[0];
 
@@ -187,11 +215,13 @@ export default function Profile({ session, lang = "en" }) {
 
     if (!file.type.startsWith("image/")) {
       alert("Please select an image file.");
+      event.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       alert("Image must be smaller than 5MB.");
+      event.target.value = "";
       return;
     }
 
@@ -199,8 +229,7 @@ export default function Profile({ session, lang = "en" }) {
 
     const extension = file.name.split(".").pop() || "jpg";
 
-    const filePath =
-      `avatars/${userId}/${Date.now()}.${extension}`;
+    const filePath = `avatars/${userId}/${Date.now()}.${extension}`;
 
     const { error: uploadError } = await supabase.storage
       .from("community-media")
@@ -212,6 +241,7 @@ export default function Profile({ session, lang = "en" }) {
     if (uploadError) {
       alert(uploadError.message);
       setUploading(false);
+      event.target.value = "";
       return;
     }
 
@@ -221,28 +251,35 @@ export default function Profile({ session, lang = "en" }) {
 
     const avatarUrl = publicData.publicUrl;
 
-    const { error: updateError } = await supabase
+    const { data, error: updateError } = await supabase
       .from("profiles")
-      .upsert(
-        {
-          id: userId,
-          avatar_url: avatarUrl,
-          updated_at: new Date().toISOString()
-        },
-        { onConflict: "id" }
-      );
+      .update({
+        avatar_url: avatarUrl,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", userId)
+      .select()
+      .maybeSingle();
 
     if (updateError) {
       alert(updateError.message);
+    } else if (!data) {
+      alert("Profile record not found. Avatar was uploaded but not saved.");
     } else {
-      setProfile(prev => ({ ...prev, avatar_url: avatarUrl }));
-      alert(isKhmer ? "ប្ដូររូបភាពបានជោគជ័យ!" : "Profile photo updated!");
+      setProfile(prev => ({ ...prev, ...data }));
+
+      alert(
+        isKhmer
+          ? "ប្ដូររូបភាពបានជោគជ័យ!"
+          : "Profile photo updated!"
+      );
     }
 
     setUploading(false);
     event.target.value = "";
   };
 
+  // FOLLOW / UNFOLLOW
   const toggleFollow = async (targetId) => {
     const isFollowing = following.includes(targetId);
 
@@ -258,8 +295,12 @@ export default function Profile({ session, lang = "en" }) {
         return;
       }
 
-      setFollowing(prev => prev.filter(id => id !== targetId));
+      setFollowing(prev =>
+        prev.filter(id => id !== targetId)
+      );
+
       setFollowingCount(prev => Math.max(0, prev - 1));
+
     } else {
       const { error } = await supabase
         .from("follows")
@@ -278,6 +319,7 @@ export default function Profile({ session, lang = "en" }) {
     }
   };
 
+  // SEARCH PEOPLE
   const filteredPeople = people.filter(person =>
     (person.display_name || "")
       .toLowerCase()
@@ -407,7 +449,10 @@ export default function Profile({ session, lang = "en" }) {
               <input
                 value={form.display_name}
                 onChange={e =>
-                  setForm({ ...form, display_name: e.target.value })
+                  setForm({
+                    ...form,
+                    display_name: e.target.value
+                  })
                 }
                 maxLength={80}
               />
@@ -418,7 +463,10 @@ export default function Profile({ session, lang = "en" }) {
               <textarea
                 value={form.bio}
                 onChange={e =>
-                  setForm({ ...form, bio: e.target.value })
+                  setForm({
+                    ...form,
+                    bio: e.target.value
+                  })
                 }
                 maxLength={300}
                 rows={4}
@@ -430,7 +478,10 @@ export default function Profile({ session, lang = "en" }) {
               <input
                 value={form.location}
                 onChange={e =>
-                  setForm({ ...form, location: e.target.value })
+                  setForm({
+                    ...form,
+                    location: e.target.value
+                  })
                 }
                 maxLength={100}
               />
@@ -441,7 +492,10 @@ export default function Profile({ session, lang = "en" }) {
               <select
                 value={form.user_type}
                 onChange={e =>
-                  setForm({ ...form, user_type: e.target.value })
+                  setForm({
+                    ...form,
+                    user_type: e.target.value
+                  })
                 }
               >
                 <option value="">{txt.professional}</option>
@@ -479,7 +533,10 @@ export default function Profile({ session, lang = "en" }) {
 
       {/* DISCOVER PEOPLE */}
 
-      <section className="discover-section" id="discover-people">
+      <section
+        className="discover-section"
+        id="discover-people"
+      >
 
         <div className="discover-heading">
           <div>
@@ -497,6 +554,7 @@ export default function Profile({ session, lang = "en" }) {
 
         <div className="people-search">
           <Search size={17} />
+
           <input
             placeholder={txt.search}
             value={search}
@@ -515,7 +573,10 @@ export default function Profile({ session, lang = "en" }) {
               const isFollowing = following.includes(person.id);
 
               return (
-                <article className="person-card" key={person.id}>
+                <article
+                  className="person-card"
+                  key={person.id}
+                >
 
                   <div className="person-avatar">
                     {person.avatar_url ? (
@@ -544,7 +605,9 @@ export default function Profile({ session, lang = "en" }) {
                   )}
 
                   <button
-                    className={`follow-btn ${isFollowing ? "following" : ""}`}
+                    className={`follow-btn ${
+                      isFollowing ? "following" : ""
+                    }`}
                     onClick={() => toggleFollow(person.id)}
                   >
                     {isFollowing ? (
