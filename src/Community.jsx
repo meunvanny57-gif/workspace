@@ -15,27 +15,88 @@ import {
   Trash2,
   Copy,
   Check,
-  Clock
+  Clock,
+  Share2,
+  FileText,
+  BarChart3,
+  Globe,
+  ChevronDown
 } from "lucide-react";
 
 const BUCKET = "community-media";
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
-const MEDIA_MAX_HEIGHT = 280;
+const MEDIA_MAX_HEIGHT = 360;
 
 export default function Community({ session, lang = "en" }) {
+  const user = session?.user;
+  const kh = lang === "km";
+
+  const t = {
+    placeholder: kh
+      ? "តើអ្នកកំពុងគិតអ្វី? ចែករំលែកជាមួយសហគមន៍..."
+      : "What’s on your mind? Share with the community...",
+    photo: kh ? "រូបភាព" : "Photo",
+    video: kh ? "វីដេអូ" : "Video",
+    article: kh ? "អត្ថបទ" : "Article",
+    poll: kh ? "ស្ទង់មតិ" : "Poll",
+    comingSoon: kh ? "មុខងារនេះនឹងមានក្នុងពេលឆាប់ៗ" : "Coming soon",
+    post: kh ? "បង្ហោះ" : "Post",
+    posting: kh ? "កំពុងបង្ហោះ..." : "Posting...",
+    latest: kh ? "ការបង្ហោះថ្មីៗ" : "Latest posts",
+    refresh: kh ? "ផ្ទុកឡើងវិញ" : "Refresh",
+    noPosts: kh
+      ? "មិនទាន់មានការបង្ហោះនៅឡើយទេ។ ចាប់ផ្ដើមចែករំលែកមុនគេ!"
+      : "No posts yet. Be the first to share something!",
+    like: kh ? "ចូលចិត្ត" : "Like",
+    comment: kh ? "មតិយោបល់" : "Comment",
+    share: kh ? "ចែករំលែក" : "Share",
+    writeComment: kh ? "សរសេរមតិយោបល់..." : "Write a comment...",
+    send: kh ? "ផ្ញើ" : "Send",
+    edit: kh ? "កែសម្រួល" : "Edit",
+    delete: kh ? "លុប" : "Delete",
+    copy: kh ? "ចម្លង Link" : "Copy link",
+    cancel: kh ? "បោះបង់" : "Cancel",
+    save: kh ? "រក្សាទុក" : "Save",
+    confirmDelete: kh ? "បញ្ជាក់ការលុប" : "Confirm deletion",
+    deleteWarning: kh
+      ? "តើអ្នកប្រាកដថាចង់លុបការបង្ហោះនេះមែនទេ?"
+      : "Are you sure you want to delete this post?",
+    confirm: kh ? "លុប" : "Delete",
+    deleting: kh ? "កំពុងលុប..." : "Deleting...",
+    edited: kh ? "បានកែសម្រួល" : "Edited",
+    copied: kh ? "បានចម្លង Link!" : "Link copied!",
+    emptyEdit: kh ? "សូមបញ្ចូលអត្ថបទជាមុនសិន" : "Please enter some text first",
+    editSuccess: kh ? "កែសម្រួលបានជោគជ័យ" : "Post updated successfully",
+    deleteSuccess: kh ? "លុបបានជោគជ័យ" : "Post deleted successfully",
+    loadError: kh ? "មិនអាចទាញយកការបង្ហោះបានទេ" : "Could not load posts",
+    uploadError: kh ? "មិនអាច Upload ឯកសារបានទេ" : "Could not upload media",
+    imageTooLarge: kh
+      ? "រូបភាពមិនអាចធំជាង 10MB បានទេ"
+      : "Image must be smaller than 10MB",
+    videoTooLarge: kh
+      ? "វីដេអូមិនអាចធំជាង 50MB បានទេ"
+      : "Video must be smaller than 50MB",
+    invalidFile: kh
+      ? "សូមជ្រើសរើសរូបភាព ឬវីដេអូត្រឹមត្រូវ"
+      : "Please select a valid image or video",
+    shareError: kh ? "មិនអាចចែករំលែកបានទេ" : "Unable to share this post",
+    public: kh ? "សាធារណៈ" : "Public",
+    justNow: kh ? "ទើបតែ" : "Just now",
+    loading: kh ? "កំពុងផ្ទុក..." : "Loading..."
+  };
+
   const [posts, setPosts] = useState([]);
   const [content, setContent] = useState("");
   const [mediaFile, setMediaFile] = useState(null);
-  const [preview, setPreview] = useState(null);
-
+  const [preview, setPreview] = useState("");
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
 
   const [commentText, setCommentText] = useState({});
   const [openComments, setOpenComments] = useState({});
-
   const [activeMenu, setActiveMenu] = useState(null);
+
   const [editingPost, setEditingPost] = useState(null);
   const [editContent, setEditContent] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
@@ -46,190 +107,115 @@ export default function Community({ session, lang = "en" }) {
   const [copiedPost, setCopiedPost] = useState(null);
 
   const fileInput = useRef(null);
-
-  const user = session?.user;
-  const kh = lang === "km";
-
-  const t = {
-    community: kh ? "សហគមន៍ WORKSPACE" : "WORKSPACE Community",
-    subtitle: kh
-      ? "ចែករំលែកគំនិត រូបភាព និងវីដេអូរបស់អ្នក។"
-      : "Share your ideas, photos and videos.",
-    create: kh ? "បង្កើត Post ថ្មី" : "Create a post",
-    placeholder: kh
-      ? "តើអ្នកចង់ចែករំលែកអ្វី?"
-      : "What would you like to share?",
-    photo: kh ? "រូបភាព" : "Photo",
-    video: kh ? "វីដេអូ" : "Video",
-    post: kh ? "បង្ហោះ" : "Post",
-    uploading: kh ? "កំពុងបង្ហោះ..." : "Uploading...",
-    latest: kh ? "ព័ត៌មានថ្មីៗ" : "Latest posts",
-    refresh: kh ? "ផ្ទុកឡើងវិញ" : "Refresh",
-    noPosts: kh
-      ? "មិនទាន់មាន Post ទេ។ សូមបង្កើត Post ដំបូង!"
-      : "No posts yet. Be the first to share!",
-    edit: kh ? "កែប្រែ Post" : "Edit Post",
-    delete: kh ? "លុប Post" : "Delete Post",
-    copy: kh ? "ចម្លង Link" : "Copy Link",
-    cancel: kh ? "បោះបង់" : "Cancel",
-    save: kh ? "រក្សាទុក" : "Save Changes",
-    saving: kh ? "កំពុងរក្សាទុក..." : "Saving...",
-    confirmDelete: kh
-      ? "តើអ្នកប្រាកដថាចង់លុប Post នេះមែនទេ?"
-      : "Are you sure you want to delete this post?",
-    deleteWarning: kh
-      ? "Post នេះនឹងត្រូវលុបជាអចិន្ត្រៃយ៍។"
-      : "This post will be permanently deleted.",
-    confirm: kh ? "បាទ/ចាស លុប" : "Yes, Delete",
-    deleting: kh ? "កំពុងលុប..." : "Deleting...",
-    edited: kh ? "បានកែប្រែ" : "Edited",
-    copied: kh ? "បានចម្លង Link!" : "Link copied!",
-    emptyEdit: kh
-      ? "សូមបញ្ចូលអត្ថបទ Post។"
-      : "Please enter post content.",
-    editSuccess: kh
-      ? "កែប្រែ Post បានជោគជ័យ!"
-      : "Post updated successfully!",
-    deleteSuccess: kh
-      ? "លុប Post បានជោគជ័យ!"
-      : "Post deleted successfully!",
-    loadError: kh
-      ? "មិនអាចផ្ទុក Post បានទេ។"
-      : "Unable to load posts."
-  };
+  const menuRef = useRef(null);
 
   const cardStyle = {
-    background: "#fff",
-    border: "1px solid #e5eaf1",
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 16,
-    color: "#172b4d"
+    background: "#ffffff",
+    border: "1px solid #e8edf3",
+    borderRadius: 14,
+    boxShadow: "0 2px 10px rgba(20,40,70,0.035)"
   };
 
   const buttonStyle = {
     border: "none",
-    background: "#edf4ff",
-    color: "#174c91",
-    padding: "10px 14px",
-    borderRadius: 10,
+    cursor: "pointer",
+    fontFamily: "inherit",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     gap: 7,
-    cursor: "pointer",
-    fontFamily: "inherit"
+    fontWeight: 600
   };
-
-  // GOOGLE PROFILE
 
   const getGoogleProfile = () => {
     const metadata = user?.user_metadata || {};
 
-    const name =
-      metadata.full_name ||
-      metadata.name ||
-      metadata.display_name ||
-      metadata.given_name ||
-      user?.email?.split("@")[0] ||
-      "WORKSPACE Member";
-
-    const avatar =
-      metadata.avatar_url ||
-      metadata.picture ||
-      metadata.photo_url ||
-      null;
-
-    return { name, avatar };
+    return {
+      display_name:
+        metadata.full_name ||
+        metadata.name ||
+        metadata.user_name ||
+        user?.email?.split("@")[0] ||
+        "WORKSPACE User",
+      avatar_url:
+        metadata.avatar_url ||
+        metadata.picture ||
+        ""
+    };
   };
 
-  // SYNC PROFILE
-
   const syncProfile = async () => {
-    if (!user) return;
+    if (!user?.id) return;
 
-    const googleProfile = getGoogleProfile();
+    try {
+      const googleProfile = getGoogleProfile();
 
-    const { data: profile, error: readError } =
-      await supabase
+      const { data } = await supabase
         .from("profiles")
-        .select("id, display_name, avatar_url")
+        .select("id,display_name,avatar_url")
         .eq("id", user.id)
         .maybeSingle();
 
-    if (readError) {
-      console.error("Profile read error:", readError);
-      return;
-    }
+      if (!data) {
+        await supabase.from("profiles").upsert({
+          id: user.id,
+          display_name: googleProfile.display_name,
+          avatar_url: googleProfile.avatar_url
+        });
+        return;
+      }
 
-    if (!profile) return;
+      const updates = {};
 
-    const updates = {};
+      if (!data.display_name) {
+        updates.display_name = googleProfile.display_name;
+      }
 
-    const currentName = (profile.display_name || "")
-      .trim()
-      .toLowerCase();
+      if (!data.avatar_url && googleProfile.avatar_url) {
+        updates.avatar_url = googleProfile.avatar_url;
+      }
 
-    if (
-      !currentName ||
-      currentName === "new member" ||
-      currentName === "new user"
-    ) {
-      updates.display_name = googleProfile.name;
-    }
-
-    if (!profile.avatar_url && googleProfile.avatar) {
-      updates.avatar_url = googleProfile.avatar;
-    }
-
-    if (Object.keys(updates).length > 0) {
-      const { error } = await supabase
-        .from("profiles")
-        .update(updates)
-        .eq("id", user.id);
-
-      if (error) console.error(error);
+      if (Object.keys(updates).length > 0) {
+        await supabase
+          .from("profiles")
+          .update(updates)
+          .eq("id", user.id);
+      }
+    } catch (error) {
+      console.error("Profile sync error:", error);
     }
   };
-
-  // LOAD POSTS
 
   const loadPosts = async () => {
     setLoading(true);
 
-    const { data, error } = await supabase
-      .from("posts")
-      .select("*")
-      .order("created_at", { ascending: false });
+    try {
+      const { data: postData, error } = await supabase
+        .from("posts")
+        .select("*")
+        .order("created_at", { ascending: false });
 
-    if (error) {
-      console.error(error);
-      alert(error.message || t.loadError);
-      setLoading(false);
-      return;
-    }
+      if (error) throw error;
 
-    const userIds = [
-      ...new Set((data || []).map(post => post.user_id))
-    ];
+      if (!postData || postData.length === 0) {
+        setPosts([]);
+        setLoading(false);
+        return;
+      }
 
-    const postIds = (data || []).map(post => post.id);
+      const userIds = [...new Set(postData.map(post => post.user_id))];
+      const postIds = postData.map(post => post.id);
 
-    let profiles = [];
-    let likes = [];
-    let comments = [];
+      const [
+        { data: profiles },
+        { data: likes },
+        { data: comments }
+      ] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("*")
+          .in("id", userIds),
 
-    if (userIds.length) {
-      const result = await supabase
-        .from("profiles")
-        .select("id, display_name, avatar_url")
-        .in("id", userIds);
-
-      profiles = result.data || [];
-    }
-
-    if (postIds.length) {
-      const [likeResult, commentResult] = await Promise.all([
         supabase
           .from("likes")
           .select("*")
@@ -242,57 +228,43 @@ export default function Community({ session, lang = "en" }) {
           .order("created_at", { ascending: true })
       ]);
 
-      likes = likeResult.data || [];
-      comments = commentResult.data || [];
+      const profileMap = {};
+      (profiles || []).forEach(profile => {
+        profileMap[profile.id] = profile;
+      });
+
+      const enrichedPosts = postData.map(post => {
+        const postLikes = (likes || []).filter(
+          like => like.post_id === post.id
+        );
+
+        const postComments = (comments || []).filter(
+          comment => comment.post_id === post.id
+        );
+
+        return {
+          ...post,
+          profile: profileMap[post.user_id] || {},
+          likes: postLikes,
+          comments: postComments,
+          likedByMe: postLikes.some(
+            like => like.user_id === user?.id
+          )
+        };
+      });
+
+      setPosts(enrichedPosts);
+    } catch (error) {
+      console.error("Load posts error:", error);
+      alert(t.loadError);
+    } finally {
+      setLoading(false);
     }
-
-    const profileMap = Object.fromEntries(
-      profiles.map(profile => [profile.id, profile])
-    );
-
-    const googleProfile = getGoogleProfile();
-
-    const enriched = (data || []).map(post => {
-      const profile = profileMap[post.user_id];
-
-      let displayName =
-        profile?.display_name || "WORKSPACE Member";
-
-      let avatarUrl = profile?.avatar_url || null;
-
-      if (post.user_id === user?.id) {
-        if (
-          !displayName ||
-          displayName.trim().toLowerCase() === "new member" ||
-          displayName.trim().toLowerCase() === "new user"
-        ) {
-          displayName = googleProfile.name;
-        }
-
-        if (!avatarUrl) {
-          avatarUrl = googleProfile.avatar;
-        }
-      }
-
-      return {
-        ...post,
-        profile: {
-          ...profile,
-          display_name: displayName,
-          avatar_url: avatarUrl
-        },
-        likes: likes.filter(like => like.post_id === post.id),
-        comments: comments.filter(comment => comment.post_id === post.id)
-      };
-    });
-
-    setPosts(enriched);
-    setLoading(false);
   };
 
-  // INITIALIZE
-
   useEffect(() => {
+    if (!user?.id) return;
+
     const initialize = async () => {
       await syncProfile();
       await loadPosts();
@@ -301,24 +273,34 @@ export default function Community({ session, lang = "en" }) {
     initialize();
   }, [user?.id]);
 
-  // MEDIA PREVIEW
-
   useEffect(() => {
     if (!mediaFile) {
-      setPreview(null);
+      setPreview("");
       return;
     }
 
-    const url = URL.createObjectURL(mediaFile);
-    setPreview(url);
+    const objectUrl = URL.createObjectURL(mediaFile);
+    setPreview(objectUrl);
 
-    return () => URL.revokeObjectURL(url);
+    return () => URL.revokeObjectURL(objectUrl);
   }, [mediaFile]);
 
-  // SELECT MEDIA
+  useEffect(() => {
+    const closeMenu = event => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setActiveMenu(null);
+      }
+    };
 
-  const selectMedia = (e) => {
-    const file = e.target.files?.[0];
+    document.addEventListener("mousedown", closeMenu);
+
+    return () => {
+      document.removeEventListener("mousedown", closeMenu);
+    };
+  }, []);
+
+  const selectMedia = event => {
+    const file = event.target.files?.[0];
 
     if (!file) return;
 
@@ -326,32 +308,20 @@ export default function Community({ session, lang = "en" }) {
     const isVideo = file.type.startsWith("video/");
 
     if (!isImage && !isVideo) {
-      alert(
-        kh
-          ? "សូមជ្រើសរើសរូបភាព ឬវីដេអូប៉ុណ្ណោះ។"
-          : "Please select an image or video."
-      );
-      e.target.value = "";
+      alert(t.invalidFile);
+      event.target.value = "";
       return;
     }
 
     if (isImage && file.size > MAX_IMAGE_SIZE) {
-      alert(
-        kh
-          ? "រូបភាពធំពេក។ អតិបរមា 10MB។"
-          : "Image is too large. Maximum size is 10MB."
-      );
-      e.target.value = "";
+      alert(t.imageTooLarge);
+      event.target.value = "";
       return;
     }
 
     if (isVideo && file.size > MAX_VIDEO_SIZE) {
-      alert(
-        kh
-          ? "វីដេអូធំពេក។ អតិបរមា 50MB។"
-          : "Video is too large. Maximum size is 50MB."
-      );
-      e.target.value = "";
+      alert(t.videoTooLarge);
+      event.target.value = "";
       return;
     }
 
@@ -360,19 +330,19 @@ export default function Community({ session, lang = "en" }) {
 
   const removeMedia = () => {
     setMediaFile(null);
-    setPreview(null);
+    setPreview("");
 
     if (fileInput.current) {
       fileInput.current.value = "";
     }
   };
 
-  // CREATE POST
+  const createPost = async event => {
+    event.preventDefault();
 
-  const createPost = async (e) => {
-    e.preventDefault();
+    if (!user?.id || posting) return;
 
-    if ((!content.trim() && !mediaFile) || !user) return;
+    if (!content.trim() && !mediaFile) return;
 
     setPosting(true);
 
@@ -383,1026 +353,1333 @@ export default function Community({ session, lang = "en" }) {
       let mediaType = null;
 
       if (mediaFile) {
-        const extension = mediaFile.name.split(".").pop();
+        const extension =
+          mediaFile.name.split(".").pop()?.toLowerCase() || "file";
 
-        const fileName =
+        uploadedPath =
           `${user.id}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
 
-        const { data: uploadData, error: uploadError } =
-          await supabase.storage
-            .from(BUCKET)
-            .upload(fileName, mediaFile, {
-              cacheControl: "3600",
-              upsert: false,
-              contentType: mediaFile.type
-            });
+        const { error: uploadError } = await supabase.storage
+          .from(BUCKET)
+          .upload(uploadedPath, mediaFile, {
+            cacheControl: "3600",
+            upsert: false,
+            contentType: mediaFile.type
+          });
 
         if (uploadError) throw uploadError;
 
-        uploadedPath = uploadData.path;
-
         const { data: publicData } = supabase.storage
           .from(BUCKET)
-          .getPublicUrl(uploadData.path);
+          .getPublicUrl(uploadedPath);
 
         mediaUrl = publicData.publicUrl;
-
-        mediaType = mediaFile.type.startsWith("image/")
-          ? "image"
-          : "video";
+        mediaType = mediaFile.type.startsWith("video/")
+          ? "video"
+          : "image";
       }
 
-      const { error } = await supabase
+      const { error: insertError } = await supabase
         .from("posts")
         .insert({
           user_id: user.id,
           content: content.trim(),
-          post_type: "general",
+          image_url: mediaType === "image" ? mediaUrl : null,
           media_url: mediaUrl,
-          media_type: mediaType
+          media_type: mediaType,
+          post_type: mediaType || "text"
         });
 
-      if (error) throw error;
+      if (insertError) throw insertError;
 
       setContent("");
       removeMedia();
 
       await loadPosts();
-
     } catch (error) {
+      console.error("Create post error:", error);
+
       if (uploadedPath) {
         await supabase.storage
           .from(BUCKET)
           .remove([uploadedPath]);
       }
 
-      alert(error.message || "Unable to create post.");
-
+      alert(error?.message || t.uploadError);
     } finally {
       setPosting(false);
     }
   };
 
-  // EDIT POST
-
-  const openEdit = (post) => {
+  const startEdit = post => {
     setEditingPost(post);
     setEditContent(post.content || "");
     setActiveMenu(null);
   };
 
   const saveEdit = async () => {
-    if (!editingPost || !user) return;
+    if (!editingPost || savingEdit) return;
 
-    if (!editContent.trim() && !editingPost.media_url) {
+    if (!editContent.trim()) {
       alert(t.emptyEdit);
       return;
     }
 
     setSavingEdit(true);
 
-    const { data, error } = await supabase
-      .from("posts")
-      .update({
-        content: editContent.trim(),
-        updated_at: new Date().toISOString()
-      })
-      .eq("id", editingPost.id)
-      .eq("user_id", user.id)
-      .select()
-      .maybeSingle();
+    try {
+      const { error } = await supabase
+        .from("posts")
+        .update({
+          content: editContent.trim(),
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", editingPost.id)
+        .eq("user_id", user.id);
 
-    if (error) {
+      if (error) throw error;
+
+      setEditingPost(null);
+      setEditContent("");
+
+      await loadPosts();
+
+      alert(t.editSuccess);
+    } catch (error) {
+      console.error("Edit post error:", error);
       alert(error.message);
+    } finally {
       setSavingEdit(false);
-      return;
     }
-
-    if (!data) {
-      alert(
-        kh
-          ? "មិនអាចកែប្រែ Post នេះបានទេ។"
-          : "You cannot edit this post."
-      );
-      setSavingEdit(false);
-      return;
-    }
-
-    setEditingPost(null);
-    setEditContent("");
-    setSavingEdit(false);
-
-    alert(t.editSuccess);
-    await loadPosts();
   };
 
-  // DELETE POST
-
   const deletePost = async () => {
-    if (!deletingPost || !user) return;
+    if (!deletingPost || deleting) return;
 
     setDeleting(true);
 
-    const postToDelete = deletingPost;
+    try {
+      const { error } = await supabase
+        .from("posts")
+        .delete()
+        .eq("id", deletingPost.id)
+        .eq("user_id", user.id);
 
-    const { data, error } = await supabase
-      .from("posts")
-      .delete()
-      .eq("id", postToDelete.id)
-      .eq("user_id", user.id)
-      .select("id");
+      if (error) throw error;
 
-    if (error) {
-      alert(error.message);
-      setDeleting(false);
-      return;
-    }
+      const mediaUrl =
+        deletingPost.media_url || deletingPost.image_url;
 
-    if (!data?.length) {
-      alert(
-        kh
-          ? "អ្នកមិនអាចលុប Post របស់អ្នកដទៃបានទេ។"
-          : "You cannot delete another user's post."
-      );
-      setDeleting(false);
-      return;
-    }
+      if (mediaUrl && mediaUrl.includes(`/${BUCKET}/`)) {
+        try {
+          const path = mediaUrl.split(`/${BUCKET}/`)[1];
+          const decodedPath = decodeURIComponent(path.split("?")[0]);
 
-    setPosts(prev => prev.filter(post => post.id !== postToDelete.id));
-    setDeletingPost(null);
-    setDeleting(false);
-
-    // Remove associated media only when it belongs to this user.
-    if (postToDelete.media_url) {
-      try {
-        const marker = `/storage/v1/object/public/${BUCKET}/`;
-        const index = postToDelete.media_url.indexOf(marker);
-
-        if (index !== -1) {
-          const path = decodeURIComponent(
-            postToDelete.media_url.slice(index + marker.length)
-          );
-
-          if (path.startsWith(`${user.id}/`)) {
+          if (decodedPath.startsWith(`${user.id}/`)) {
             await supabase.storage
               .from(BUCKET)
-              .remove([path]);
+              .remove([decodedPath]);
           }
+        } catch (storageError) {
+          console.error("Media cleanup error:", storageError);
         }
-      } catch (storageError) {
-        console.warn("Media cleanup failed:", storageError);
       }
-    }
 
-    alert(t.deleteSuccess);
+      setDeletingPost(null);
+
+      await loadPosts();
+
+      alert(t.deleteSuccess);
+    } catch (error) {
+      console.error("Delete post error:", error);
+      alert(error.message);
+    } finally {
+      setDeleting(false);
+    }
   };
 
-  // COPY POST LINK
+  const getPostLink = post => {
+    return `${window.location.origin}${window.location.pathname}#post-${post.id}`;
+  };
 
-  const copyPostLink = async (post) => {
-    setActiveMenu(null);
-
-    const link =
-      `${window.location.origin}${window.location.pathname}#post-${post.id}`;
+  const copyPostLink = async post => {
+    const link = getPostLink(post);
 
     try {
       await navigator.clipboard.writeText(link);
       setCopiedPost(post.id);
-      setTimeout(() => setCopiedPost(null), 2200);
-    } catch {
-      window.prompt(
-        kh ? "ចម្លង Link នេះ៖" : "Copy this link:",
-        link
-      );
+      setTimeout(() => setCopiedPost(null), 2000);
+    } catch (error) {
+      window.prompt("Copy this link:", link);
+    }
+
+    setActiveMenu(null);
+  };
+
+  const sharePost = async post => {
+    const link = getPostLink(post);
+    const shareText = post.content
+      ? post.content.slice(0, 180)
+      : "Check out this post on WORKSPACE!";
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "WORKSPACE",
+          text: shareText,
+          url: link
+        });
+      } else {
+        await navigator.clipboard.writeText(link);
+        setCopiedPost(post.id);
+        setTimeout(() => setCopiedPost(null), 2000);
+      }
+    } catch (error) {
+      if (error.name === "AbortError") return;
+
+      try {
+        await navigator.clipboard.writeText(link);
+        setCopiedPost(post.id);
+        setTimeout(() => setCopiedPost(null), 2000);
+      } catch {
+        alert(t.shareError);
+      }
     }
   };
 
-  // LIKE
+  const toggleLike = async post => {
+    if (!user?.id) return;
 
-  const toggleLike = async (post) => {
-    if (!user) return;
+    const alreadyLiked = post.likedByMe;
 
-    const existing = post.likes.find(
-      like => like.user_id === user.id
+    setPosts(current =>
+      current.map(item =>
+        item.id === post.id
+          ? {
+              ...item,
+              likedByMe: !alreadyLiked,
+              likes: alreadyLiked
+                ? item.likes.filter(like => like.user_id !== user.id)
+                : [...item.likes, { user_id: user.id }]
+            }
+          : item
+      )
     );
 
-    if (existing) {
-      const { error } = await supabase
-        .from("likes")
-        .delete()
-        .eq("id", existing.id);
+    try {
+      if (alreadyLiked) {
+        const { error } = await supabase
+          .from("likes")
+          .delete()
+          .eq("post_id", post.id)
+          .eq("user_id", user.id);
 
-      if (error) {
-        alert(error.message);
-        return;
-      }
-    } else {
-      const { error } = await supabase
-        .from("likes")
-        .insert({
-          post_id: post.id,
-          user_id: user.id
-        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("likes")
+          .insert({
+            post_id: post.id,
+            user_id: user.id
+          });
 
-      if (error) {
-        alert(error.message);
-        return;
+        if (error) throw error;
       }
+    } catch (error) {
+      console.error("Like error:", error);
+      await loadPosts();
     }
-
-    await loadPosts();
   };
 
-  // COMMENT
-
-  const addComment = async (postId) => {
+  const addComment = async postId => {
     const text = commentText[postId]?.trim();
 
-    if (!text || !user) return;
+    if (!text || !user?.id) return;
 
-    const { error } = await supabase
-      .from("comments")
-      .insert({
-        post_id: postId,
-        user_id: user.id,
-        content: text
-      });
+    try {
+      const { error } = await supabase
+        .from("comments")
+        .insert({
+          post_id: postId,
+          user_id: user.id,
+          content: text
+        });
 
-    if (error) {
+      if (error) throw error;
+
+      setCommentText(current => ({
+        ...current,
+        [postId]: ""
+      }));
+
+      await loadPosts();
+    } catch (error) {
+      console.error("Comment error:", error);
       alert(error.message);
-      return;
     }
-
-    setCommentText(prev => ({
-      ...prev,
-      [postId]: ""
-    }));
-
-    await loadPosts();
   };
 
-  // DATE FORMAT
-
-  const formatDate = (date) => {
+  const formatDate = date => {
     if (!date) return "";
 
-    return new Date(date).toLocaleString(
-      kh ? "km-KH" : "en-US",
-      {
-        dateStyle: "medium",
-        timeStyle: "short"
-      }
+    const value = new Date(date);
+    const now = new Date();
+    const diff = Math.floor((now - value) / 1000);
+
+    if (diff < 60) return t.justNow;
+    if (diff < 3600) return `${Math.floor(diff / 60)}m`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
+    if (diff < 604800) return `${Math.floor(diff / 86400)}d`;
+
+    return value.toLocaleDateString(kh ? "km-KH" : "en-US", {
+      month: "short",
+      day: "numeric",
+      year:
+        value.getFullYear() !== now.getFullYear()
+          ? "numeric"
+          : undefined
+    });
+  };
+
+  const getProfileName = post => {
+    return (
+      post.profile?.display_name ||
+      post.profile?.full_name ||
+      "WORKSPACE User"
     );
   };
 
-  // MEDIA STYLE
+  const getProfileAvatar = post => {
+    return post.profile?.avatar_url || "";
+  };
 
-  const mediaStyle = {
-    width: "100%",
-    maxHeight: MEDIA_MAX_HEIGHT,
-    objectFit: "contain",
-    display: "block",
-    borderRadius: 12,
-    background: "#f3f6fa",
-    margin: "12px auto 16px"
+  const renderAvatar = (avatar, size = 42) => (
+    <div
+      style={{
+        width: size,
+        height: size,
+        minWidth: size,
+        borderRadius: "50%",
+        background: "#eaf0f8",
+        overflow: "hidden",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        color: "#31547d"
+      }}
+    >
+      {avatar ? (
+        <img
+          src={avatar}
+          alt="Profile"
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover"
+          }}
+        />
+      ) : (
+        <User size={size * 0.48} />
+      )}
+    </div>
+  );
+
+  const renderMedia = post => {
+    const mediaUrl = post.media_url || post.image_url;
+
+    if (!mediaUrl) return null;
+
+    const isVideo =
+      post.media_type === "video" ||
+      post.post_type === "video" ||
+      /\.(mp4|mov|webm|m4v)(\?|$)/i.test(mediaUrl);
+
+    if (isVideo) {
+      return (
+        <video
+          src={mediaUrl}
+          controls
+          playsInline
+          preload="metadata"
+          style={{
+            display: "block",
+            width: "100%",
+            maxHeight: MEDIA_MAX_HEIGHT,
+            objectFit: "contain",
+            background: "#f3f6fa",
+            borderRadius: 10,
+            marginTop: 12
+          }}
+        />
+      );
+    }
+
+    return (
+      <img
+        src={mediaUrl}
+        alt="Post attachment"
+        loading="lazy"
+        style={{
+          display: "block",
+          width: "100%",
+          maxHeight: MEDIA_MAX_HEIGHT,
+          objectFit: "contain",
+          background: "#f3f6fa",
+          borderRadius: 10,
+          marginTop: 12
+        }}
+      />
+    );
   };
 
   return (
-    <div style={{
-      maxWidth: 760,
-      margin: "0 auto",
-      padding: "20px 12px"
-    }}>
-
-      {/* HEADER */}
-
-      <div style={{ marginBottom: 22 }}>
-        <h2 style={{ marginBottom: 6 }}>
-          {t.community}
-        </h2>
-
-        <p style={{ color: "#718096", margin: 0 }}>
-          {t.subtitle}
-        </p>
-      </div>
-
+    <div
+      style={{
+        width: "100%",
+        maxWidth: 760,
+        margin: "0 auto",
+        padding: "8px 12px 30px",
+        boxSizing: "border-box",
+        color: "#172b4d"
+      }}
+    >
       {/* CREATE POST */}
-
-      <form onSubmit={createPost} style={cardStyle}>
-
-        <h3 style={{ marginTop: 0 }}>
-          {t.create}
-        </h3>
-
-        <textarea
-          value={content}
-          onChange={e => setContent(e.target.value)}
-          placeholder={t.placeholder}
-          rows={4}
+      <form
+        onSubmit={createPost}
+        style={{
+          ...cardStyle,
+          padding: 15,
+          marginBottom: 18
+        }}
+      >
+        <div
           style={{
-            width: "100%",
-            boxSizing: "border-box",
-            padding: 13,
-            border: "1px solid #dce3ed",
-            borderRadius: 12,
-            resize: "vertical",
-            fontSize: 15,
-            outlineColor: "#2864a8",
-            fontFamily: "inherit"
+            display: "flex",
+            alignItems: "center",
+            gap: 11
           }}
-        />
+        >
+          {renderAvatar(getGoogleProfile().avatar_url, 44)}
+
+          <textarea
+            value={content}
+            onChange={event => setContent(event.target.value)}
+            placeholder={t.placeholder}
+            rows={2}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              resize: "vertical",
+              border: "1px solid #e2e8f0",
+              borderRadius: 24,
+              padding: "12px 15px",
+              outline: "none",
+              fontFamily: "inherit",
+              fontSize: 14,
+              lineHeight: 1.5,
+              color: "#172b4d",
+              background: "#f8fafc",
+              boxSizing: "border-box"
+            }}
+          />
+        </div>
 
         {preview && (
-          <div style={{
-            position: "relative",
-            marginTop: 14,
-            borderRadius: 12,
-            overflow: "hidden",
-            background: "#f3f6fa",
-            maxHeight: MEDIA_MAX_HEIGHT
-          }}>
-            {mediaFile.type.startsWith("image/") ? (
-              <img
-                src={preview}
-                alt="Preview"
-                style={mediaStyle}
-              />
-            ) : (
+          <div
+            style={{
+              position: "relative",
+              marginTop: 14,
+              borderRadius: 12,
+              overflow: "hidden",
+              background: "#f3f6fa"
+            }}
+          >
+            <button
+              type="button"
+              onClick={removeMedia}
+              aria-label="Remove media"
+              style={{
+                ...buttonStyle,
+                position: "absolute",
+                top: 9,
+                right: 9,
+                zIndex: 2,
+                width: 32,
+                height: 32,
+                borderRadius: "50%",
+                background: "rgba(20,35,55,0.78)",
+                color: "#fff"
+              }}
+            >
+              <X size={17} />
+            </button>
+
+            {mediaFile?.type.startsWith("video/") ? (
               <video
                 src={preview}
                 controls
                 playsInline
                 preload="metadata"
-                style={mediaStyle}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  maxHeight: MEDIA_MAX_HEIGHT,
+                  objectFit: "contain",
+                  background: "#f3f6fa"
+                }}
+              />
+            ) : (
+              <img
+                src={preview}
+                alt="Preview"
+                style={{
+                  display: "block",
+                  width: "100%",
+                  maxHeight: MEDIA_MAX_HEIGHT,
+                  objectFit: "contain"
+                }}
               />
             )}
-
-            <button
-              type="button"
-              onClick={removeMedia}
-              style={{
-                position: "absolute",
-                top: 10,
-                right: 10,
-                background: "#172b4d",
-                color: "#fff",
-                border: 0,
-                borderRadius: "50%",
-                width: 34,
-                height: 34,
-                display: "grid",
-                placeItems: "center"
-              }}
-            >
-              <X size={18} />
-            </button>
           </div>
         )}
 
-        <div style={{
-          display: "flex",
-          gap: 10,
-          flexWrap: "wrap",
-          marginTop: 14
-        }}>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*,video/*"
+          onChange={selectMedia}
+          style={{ display: "none" }}
+        />
 
-          <button
-            type="button"
-            onClick={() => {
-              if (fileInput.current) {
-                fileInput.current.accept = "image/*";
-                fileInput.current.click();
-              }
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            flexWrap: "wrap",
+            borderTop: "1px solid #edf1f5",
+            marginTop: 14,
+            paddingTop: 12
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 5,
+              flexWrap: "wrap"
             }}
-            style={buttonStyle}
           >
-            <Image size={18} />
-            {t.photo}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (fileInput.current) {
+                  fileInput.current.accept = "image/*";
+                  fileInput.current.click();
+                }
+              }}
+              style={{
+                ...buttonStyle,
+                padding: "9px 10px",
+                background: "transparent",
+                color: "#4776a9",
+                fontSize: 13,
+                borderRadius: 8
+              }}
+            >
+              <Image size={18} />
+              {t.photo}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (fileInput.current) {
-                fileInput.current.accept = "video/*";
-                fileInput.current.click();
-              }
-            }}
-            style={buttonStyle}
-          >
-            <Video size={18} />
-            {t.video}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (fileInput.current) {
+                  fileInput.current.accept = "video/*";
+                  fileInput.current.click();
+                }
+              }}
+              style={{
+                ...buttonStyle,
+                padding: "9px 10px",
+                background: "transparent",
+                color: "#368b70",
+                fontSize: 13,
+                borderRadius: 8
+              }}
+            >
+              <Video size={18} />
+              {t.video}
+            </button>
 
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/*,video/*"
-            hidden
-            onChange={selectMedia}
-          />
-        </div>
+            <button
+              type="button"
+              disabled
+              title={t.comingSoon}
+              onClick={() => alert(t.comingSoon)}
+              style={{
+                ...buttonStyle,
+                padding: "9px 8px",
+                background: "transparent",
+                color: "#a0aab7",
+                fontSize: 13,
+                borderRadius: 8,
+                opacity: 0.65
+              }}
+            >
+              <FileText size={17} />
+              {t.article}
+            </button>
 
-        <div style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginTop: 14
-        }}>
+            <button
+              type="button"
+              disabled
+              title={t.comingSoon}
+              onClick={() => alert(t.comingSoon)}
+              style={{
+                ...buttonStyle,
+                padding: "9px 8px",
+                background: "transparent",
+                color: "#a0aab7",
+                fontSize: 13,
+                borderRadius: 8,
+                opacity: 0.65
+              }}
+            >
+              <BarChart3 size={17} />
+              {t.poll}
+            </button>
+          </div>
+
           <button
             type="submit"
             disabled={posting || (!content.trim() && !mediaFile)}
             style={{
               ...buttonStyle,
-              background: "#174c91",
+              padding: "10px 20px",
+              borderRadius: 22,
+              background:
+                posting || (!content.trim() && !mediaFile)
+                  ? "#aabbd0"
+                  : "#1557a6",
               color: "#fff",
-              opacity: posting ? 0.6 : 1
+              fontSize: 13,
+              minWidth: 92
             }}
           >
-            {posting
-              ? <Loader2 size={17} />
-              : <Send size={16} />}
-
-            {posting ? t.uploading : t.post}
+            {posting ? (
+              <>
+                <Loader2 size={15} className="workspace-spin" />
+                {t.posting}
+              </>
+            ) : (
+              <>
+                <Send size={15} />
+                {t.post}
+              </>
+            )}
           </button>
         </div>
       </form>
 
-      {/* POSTS HEADER */}
-
-      <div style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        marginBottom: 15
-      }}>
-        <h3>
+      {/* FEED HEADER */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          margin: "18px 2px 12px"
+        }}
+      >
+        <h3
+          style={{
+            fontSize: 17,
+            fontWeight: 750,
+            margin: 0,
+            color: "#172b4d"
+          }}
+        >
           {t.latest}
         </h3>
 
-        <button onClick={loadPosts} style={buttonStyle}>
-          <RefreshCw size={15} />
+        <button
+          type="button"
+          onClick={loadPosts}
+          disabled={loading}
+          style={{
+            ...buttonStyle,
+            padding: "7px 10px",
+            borderRadius: 8,
+            color: "#4776a9",
+            background: "#eef4fb",
+            fontSize: 12
+          }}
+        >
+          <RefreshCw
+            size={14}
+            className={loading ? "workspace-spin" : ""}
+          />
           {t.refresh}
         </button>
       </div>
 
       {/* POSTS */}
-
       {loading ? (
-        <p style={{ textAlign: "center", padding: 30 }}>
-          {kh ? "កំពុងផ្ទុក..." : "Loading posts..."}
-        </p>
+        <div
+          style={{
+            ...cardStyle,
+            padding: 35,
+            textAlign: "center",
+            color: "#8291a5"
+          }}
+        >
+          <Loader2
+            size={25}
+            className="workspace-spin"
+            style={{ margin: "0 auto 10px" }}
+          />
+          {t.loading}
+        </div>
       ) : posts.length === 0 ? (
-        <div style={{
-          ...cardStyle,
-          textAlign: "center",
-          color: "#718096"
-        }}>
-          {t.noPosts}
+        <div
+          style={{
+            ...cardStyle,
+            padding: "40px 20px",
+            textAlign: "center",
+            color: "#8291a5"
+          }}
+        >
+          <MessageCircle
+            size={34}
+            style={{ marginBottom: 12, opacity: 0.55 }}
+          />
+          <div>{t.noPosts}</div>
         </div>
       ) : (
-        posts.map(post => {
-          const liked = post.likes.some(
-            like => like.user_id === user?.id
-          );
+        <div style={{ display: "grid", gap: 13 }}>
+          {posts.map(post => {
+            const isOwner = post.user_id === user?.id;
+            const isCommentOpen = !!openComments[post.id];
 
-          const isOwner = post.user_id === user?.id;
-
-          const author =
-            post.profile?.display_name || "WORKSPACE Member";
-
-          const isEdited =
-            post.updated_at &&
-            new Date(post.updated_at).getTime() -
-              new Date(post.created_at).getTime() > 1000;
-
-          return (
-            <article
-              key={post.id}
-              id={`post-${post.id}`}
-              style={{
-                ...cardStyle,
-                position: "relative"
-              }}
-            >
-
-              {/* AUTHOR */}
-
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 11,
-                marginBottom: 14
-              }}>
-
-                {post.profile?.avatar_url ? (
-                  <img
-                    src={post.profile.avatar_url}
-                    alt=""
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: "50%",
-                      objectFit: "cover"
-                    }}
-                  />
-                ) : (
-                  <div style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: "50%",
-                    background: "#e7f0ff",
-                    display: "grid",
-                    placeItems: "center"
-                  }}>
-                    <User size={20} />
-                  </div>
-                )}
-
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <b>{author}</b>
-
-                  <div style={{
-                    fontSize: 12,
-                    color: "#8a97a8",
+            return (
+              <article
+                id={`post-${post.id}`}
+                key={post.id}
+                style={{
+                  ...cardStyle,
+                  padding: 15,
+                  scrollMarginTop: 90
+                }}
+              >
+                {/* AUTHOR */}
+                <div
+                  style={{
                     display: "flex",
                     alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: 5
-                  }}>
-                    <Clock size={12} />
-                    {formatDate(post.created_at)}
+                    gap: 10
+                  }}
+                >
+                  {renderAvatar(getProfileAvatar(post), 44)}
 
-                    {isEdited && (
-                      <span style={{
-                        color: "#2876c4",
-                        fontWeight: 700
-                      }}>
-                        · {t.edited}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* POST MENU */}
-
-                {isOwner && (
-                  <div style={{ position: "relative" }}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveMenu(
-                          activeMenu === post.id ? null : post.id
-                        )
-                      }
-                      aria-label="Post options"
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
                       style={{
-                        border: 0,
-                        background: "#f3f6fa",
-                        color: "#61728a",
-                        width: 38,
-                        height: 38,
-                        borderRadius: 10,
-                        display: "grid",
-                        placeItems: "center",
-                        cursor: "pointer"
+                        fontWeight: 750,
+                        fontSize: 14,
+                        color: "#172b4d",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap"
                       }}
                     >
-                      <MoreHorizontal size={21} />
-                    </button>
+                      {getProfileName(post)}
+                    </div>
 
-                    {activeMenu === post.id && (
-                      <div style={{
-                        position: "absolute",
-                        right: 0,
-                        top: 43,
-                        width: 190,
-                        background: "#fff",
-                        border: "1px solid #e5eaf1",
-                        borderRadius: 12,
-                        boxShadow: "0 10px 30px rgba(20,40,70,.15)",
-                        zIndex: 10,
-                        padding: 6
-                      }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 5,
+                        marginTop: 4,
+                        fontSize: 11,
+                        color: "#8794a6"
+                      }}
+                    >
+                      <Clock size={11} />
+                      {formatDate(post.created_at)}
+                      <span>·</span>
+                      <Globe size={11} />
+                      {t.public}
+                      {post.updated_at &&
+                        post.updated_at !== post.created_at && (
+                          <>
+                            <span>·</span>
+                            {t.edited}
+                          </>
+                        )}
+                    </div>
+                  </div>
 
-                        <button
-                          type="button"
-                          onClick={() => openEdit(post)}
-                          style={menuItemStyle}
-                        >
-                          <Edit3 size={16} />
-                          {t.edit}
-                        </button>
+                  {isOwner && (
+                    <div
+                      ref={activeMenu === post.id ? menuRef : null}
+                      style={{ position: "relative" }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveMenu(
+                            activeMenu === post.id ? null : post.id
+                          )
+                        }
+                        aria-label="Post menu"
+                        style={{
+                          ...buttonStyle,
+                          width: 35,
+                          height: 35,
+                          borderRadius: "50%",
+                          background: "transparent",
+                          color: "#748398"
+                        }}
+                      >
+                        <MoreHorizontal size={21} />
+                      </button>
 
-                        <button
-                          type="button"
-                          onClick={() => copyPostLink(post)}
-                          style={menuItemStyle}
-                        >
-                          {copiedPost === post.id
-                            ? <Check size={16} />
-                            : <Copy size={16} />}
-                          {copiedPost === post.id
-                            ? t.copied
-                            : t.copy}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDeletingPost(post);
-                            setActiveMenu(null);
-                          }}
+                      {activeMenu === post.id && (
+                        <div
                           style={{
-                            ...menuItemStyle,
-                            color: "#d33b49"
+                            position: "absolute",
+                            top: 38,
+                            right: 0,
+                            width: 175,
+                            background: "#fff",
+                            border: "1px solid #e5eaf0",
+                            borderRadius: 11,
+                            boxShadow: "0 8px 25px rgba(20,40,70,0.14)",
+                            padding: 5,
+                            zIndex: 10
                           }}
                         >
-                          <Trash2 size={16} />
-                          {t.delete}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => startEdit(post)}
+                            style={menuItemStyle}
+                          >
+                            <Edit3 size={15} />
+                            {t.edit}
+                          </button>
 
-                      </div>
-                    )}
+                          <button
+                            type="button"
+                            onClick={() => copyPostLink(post)}
+                            style={menuItemStyle}
+                          >
+                            <Copy size={15} />
+                            {copiedPost === post.id ? t.copied : t.copy}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeletingPost(post);
+                              setActiveMenu(null);
+                            }}
+                            style={{
+                              ...menuItemStyle,
+                              color: "#d34848"
+                            }}
+                          >
+                            <Trash2 size={15} />
+                            {t.delete}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* POST CONTENT */}
+                {post.content && (
+                  <div
+                    style={{
+                      fontSize: 14,
+                      lineHeight: 1.7,
+                      color: "#34445a",
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                      marginTop: 13
+                    }}
+                  >
+                    {post.content}
                   </div>
                 )}
 
-              </div>
+                {/* POST MEDIA */}
+                {renderMedia(post)}
 
-              {/* POST CONTENT */}
+                {/* COUNTS */}
+                {(post.likes.length > 0 ||
+                  post.comments.length > 0) && (
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      padding: "12px 2px 9px",
+                      color: "#8291a5",
+                      fontSize: 12
+                    }}
+                  >
+                    <span>
+                      {post.likes.length > 0 &&
+                        `♥ ${post.likes.length}`}
+                    </span>
 
-              {post.content && (
-                <p style={{
-                  whiteSpace: "pre-wrap",
-                  lineHeight: 1.7,
-                  margin: "12px 0 18px",
-                  overflowWrap: "anywhere"
-                }}>
-                  {post.content}
-                </p>
-              )}
-
-              {/* IMAGE */}
-
-              {post.media_type === "image" && post.media_url && (
-                <img
-                  src={post.media_url}
-                  alt="Community upload"
-                  loading="lazy"
-                  style={mediaStyle}
-                />
-              )}
-
-              {/* VIDEO */}
-
-              {post.media_type === "video" && post.media_url && (
-                <video
-                  src={post.media_url}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  style={{
-                    ...mediaStyle,
-                    background: "#000"
-                  }}
-                />
-              )}
-
-              {/* ACTIONS */}
-
-              <div style={{
-                borderTop: "1px solid #edf0f5",
-                paddingTop: 12,
-                display: "flex",
-                gap: 12
-              }}>
-
-                <button
-                  onClick={() => toggleLike(post)}
-                  style={{
-                    ...buttonStyle,
-                    background: liked ? "#ffecef" : "#edf4ff",
-                    color: liked ? "#d33b59" : "#174c91"
-                  }}
-                >
-                  <Heart
-                    size={17}
-                    fill={liked ? "currentColor" : "none"}
-                  />
-                  {post.likes.length}
-                </button>
-
-                <button
-                  onClick={() => setOpenComments(prev => ({
-                    ...prev,
-                    [post.id]: !prev[post.id]
-                  }))}
-                  style={buttonStyle}
-                >
-                  <MessageCircle size={17} />
-                  {post.comments.length}
-                </button>
-              </div>
-
-              {/* COMMENTS */}
-
-              {openComments[post.id] && (
-                <div style={{ marginTop: 16 }}>
-
-                  {post.comments.map(comment => (
-                    <div
-                      key={comment.id}
-                      style={{
-                        background: "#f5f7fa",
-                        padding: 11,
-                        borderRadius: 10,
-                        marginBottom: 8
-                      }}
-                    >
-                      <p style={{ margin: 0 }}>
-                        {comment.content}
-                      </p>
-                    </div>
-                  ))}
-
-                  <div style={{
-                    display: "flex",
-                    gap: 8,
-                    marginTop: 12
-                  }}>
-
-                    <input
-                      value={commentText[post.id] || ""}
-                      onChange={e => setCommentText(prev => ({
-                        ...prev,
-                        [post.id]: e.target.value
-                      }))}
-                      placeholder={
-                        kh ? "សរសេរ Comment..." : "Write a comment..."
-                      }
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        padding: 11,
-                        border: "1px solid #dce3ed",
-                        borderRadius: 10
-                      }}
-                    />
-
-                    <button
-                      onClick={() => addComment(post.id)}
-                      style={{
-                        ...buttonStyle,
-                        background: "#174c91",
-                        color: "#fff"
-                      }}
-                    >
-                      <Send size={15} />
-                    </button>
+                    <span>
+                      {post.comments.length > 0 &&
+                        `${post.comments.length} ${t.comment}`}
+                    </span>
                   </div>
-                </div>
-              )}
+                )}
 
-            </article>
-          );
-        })
+                {/* ACTION BAR */}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(3, 1fr)",
+                    borderTop: "1px solid #edf1f5",
+                    marginTop: 8,
+                    paddingTop: 7,
+                    gap: 4
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleLike(post)}
+                    style={{
+                      ...actionButtonStyle,
+                      color: post.likedByMe ? "#1767b1" : "#68798d"
+                    }}
+                  >
+                    <Heart
+                      size={19}
+                      fill={post.likedByMe ? "#1767b1" : "none"}
+                    />
+                    {t.like}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenComments(current => ({
+                        ...current,
+                        [post.id]: !current[post.id]
+                      }))
+                    }
+                    style={actionButtonStyle}
+                  >
+                    <MessageCircle size={19} />
+                    {t.comment}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => sharePost(post)}
+                    style={actionButtonStyle}
+                  >
+                    <Share2 size={19} />
+                    {copiedPost === post.id ? t.copied : t.share}
+                  </button>
+                </div>
+
+                {/* COMMENTS */}
+                {isCommentOpen && (
+                  <div
+                    style={{
+                      borderTop: "1px solid #edf1f5",
+                      marginTop: 8,
+                      paddingTop: 12
+                    }}
+                  >
+                    {post.comments.map(comment => (
+                      <div
+                        key={comment.id}
+                        style={{
+                          display: "flex",
+                          gap: 9,
+                          marginBottom: 12
+                        }}
+                      >
+                        {renderAvatar(
+                          comment.user_id === user?.id
+                            ? getGoogleProfile().avatar_url
+                            : "",
+                          31
+                        )}
+
+                        <div
+                          style={{
+                            background: "#f3f6fa",
+                            borderRadius: 12,
+                            padding: "8px 12px",
+                            flex: 1,
+                            minWidth: 0
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 700,
+                              color: "#52647a",
+                              marginBottom: 3
+                            }}
+                          >
+                            {comment.user_id === user?.id
+                              ? getGoogleProfile().display_name
+                              : "WORKSPACE User"}
+                          </div>
+
+                          <div
+                            style={{
+                              fontSize: 13,
+                              color: "#34445a",
+                              lineHeight: 1.5,
+                              overflowWrap: "anywhere"
+                            }}
+                          >
+                            {comment.content}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 8,
+                        alignItems: "center",
+                        marginTop: 10
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <input
+                          type="text"
+                          value={commentText[post.id] || ""}
+                          onChange={event =>
+                            setCommentText(current => ({
+                              ...current,
+                              [post.id]: event.target.value
+                            }))
+                          }
+                          onKeyDown={event => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              addComment(post.id);
+                            }
+                          }}
+                          placeholder={t.writeComment}
+                          style={{
+                            width: "100%",
+                            boxSizing: "border-box",
+                            border: "1px solid #e2e8f0",
+                            borderRadius: 22,
+                            padding: "10px 14px",
+                            outline: "none",
+                            fontFamily: "inherit",
+                            fontSize: 13,
+                            background: "#f8fafc"
+                          }}
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => addComment(post.id)}
+                        disabled={!commentText[post.id]?.trim()}
+                        style={{
+                          ...buttonStyle,
+                          width: 39,
+                          height: 39,
+                          borderRadius: "50%",
+                          background: "#1557a6",
+                          color: "#fff",
+                          opacity: commentText[post.id]?.trim() ? 1 : 0.45
+                        }}
+                      >
+                        <Send size={16} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
       )}
 
       {/* EDIT MODAL */}
-
       {editingPost && (
         <div style={modalOverlayStyle}>
-          <div style={modalStyle}>
-
-            <div style={modalHeaderStyle}>
-              <h3 style={{ margin: 0 }}>
-                <Edit3 size={19} style={{ verticalAlign: "middle", marginRight: 8 }} />
+          <div style={modalCardStyle}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 15
+              }}
+            >
+              <h3 style={{ margin: 0, fontSize: 17 }}>
                 {t.edit}
               </h3>
 
               <button
+                type="button"
                 onClick={() => setEditingPost(null)}
-                disabled={savingEdit}
-                style={closeButtonStyle}
+                style={modalCloseStyle}
               >
-                <X size={20} />
+                <X size={19} />
               </button>
             </div>
 
             <textarea
-              autoFocus
               value={editContent}
-              onChange={e => setEditContent(e.target.value)}
-              rows={7}
-              maxLength={5000}
-              placeholder={t.placeholder}
+              onChange={event => setEditContent(event.target.value)}
+              rows={6}
               style={{
                 width: "100%",
                 boxSizing: "border-box",
-                padding: 14,
-                border: "1px solid #dce3ed",
-                borderRadius: 12,
-                resize: "vertical",
-                fontSize: 15,
-                lineHeight: 1.7,
+                padding: 12,
+                border: "1px solid #dce4ed",
+                borderRadius: 10,
                 fontFamily: "inherit",
-                outlineColor: "#2864a8"
+                fontSize: 14,
+                resize: "vertical",
+                outline: "none"
               }}
             />
 
-            {editingPost.media_url && (
-              <p style={{
-                color: "#718096",
-                fontSize: 12,
-                marginBottom: 0
-              }}>
-                {kh
-                  ? "រូបភាព ឬវីដេអូដែលបានភ្ជាប់នឹងរក្សាទុកដដែល។"
-                  : "The existing photo or video will remain attached."}
-              </p>
-            )}
-
-            <div style={modalActionsStyle}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 9,
+                marginTop: 15
+              }}
+            >
               <button
+                type="button"
                 onClick={() => setEditingPost(null)}
-                disabled={savingEdit}
-                style={cancelButtonStyle}
+                style={secondaryButtonStyle}
               >
                 {t.cancel}
               </button>
 
               <button
+                type="button"
                 onClick={saveEdit}
                 disabled={savingEdit}
                 style={primaryButtonStyle}
               >
-                {savingEdit
-                  ? <Loader2 size={16} />
-                  : <Check size={16} />}
-                {savingEdit ? t.saving : t.save}
+                {savingEdit ? (
+                  <Loader2 size={15} className="workspace-spin" />
+                ) : (
+                  <Check size={15} />
+                )}
+                {t.save}
               </button>
             </div>
-
           </div>
         </div>
       )}
 
-      {/* DELETE CONFIRMATION */}
-
+      {/* DELETE MODAL */}
       {deletingPost && (
         <div style={modalOverlayStyle}>
-          <div style={modalStyle}>
+          <div style={modalCardStyle}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 15
+              }}
+            >
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 17,
+                  color: "#c43e3e"
+                }}
+              >
+                {t.confirmDelete}
+              </h3>
 
-            <div style={{
-              width: 52,
-              height: 52,
-              borderRadius: 15,
-              background: "#fff0f0",
-              color: "#d33b49",
-              display: "grid",
-              placeItems: "center",
-              marginBottom: 16
-            }}>
-              <Trash2 size={25} />
+              <button
+                type="button"
+                onClick={() => setDeletingPost(null)}
+                style={modalCloseStyle}
+              >
+                <X size={19} />
+              </button>
             </div>
 
-            <h3 style={{ margin: "0 0 8px" }}>
-              {t.delete}
-            </h3>
-
-            <p style={{
-              color: "#718096",
-              fontSize: 14,
-              lineHeight: 1.7
-            }}>
-              {t.confirmDelete}
-              <br />
+            <p
+              style={{
+                fontSize: 14,
+                lineHeight: 1.6,
+                color: "#64748b"
+              }}
+            >
               {t.deleteWarning}
             </p>
 
-            <div style={modalActionsStyle}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 9,
+                marginTop: 20
+              }}
+            >
               <button
+                type="button"
                 onClick={() => setDeletingPost(null)}
-                disabled={deleting}
-                style={cancelButtonStyle}
+                style={secondaryButtonStyle}
               >
                 {t.cancel}
               </button>
 
               <button
+                type="button"
                 onClick={deletePost}
                 disabled={deleting}
                 style={{
                   ...primaryButtonStyle,
-                  background: "#d33b49"
+                  background: "#d74747"
                 }}
               >
-                {deleting
-                  ? <Loader2 size={16} />
-                  : <Trash2 size={16} />}
+                {deleting ? (
+                  <Loader2 size={15} className="workspace-spin" />
+                ) : (
+                  <Trash2 size={15} />
+                )}
                 {deleting ? t.deleting : t.confirm}
               </button>
             </div>
-
           </div>
         </div>
       )}
 
+      <style>{`
+        .workspace-spin {
+          animation: workspaceSpin 1s linear infinite;
+        }
+
+        @keyframes workspaceSpin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 480px) {
+          .workspace-community-action {
+            font-size: 11px;
+          }
+        }
+      `}</style>
     </div>
   );
 }
 
-// MENU STYLE
-
 const menuItemStyle = {
   width: "100%",
-  border: 0,
-  background: "#fff",
-  padding: "11px 10px",
   display: "flex",
   alignItems: "center",
   gap: 10,
-  textAlign: "left",
-  borderRadius: 8,
-  color: "#344761",
+  padding: "10px 11px",
+  border: "none",
+  borderRadius: 7,
+  background: "transparent",
+  color: "#40536b",
   fontSize: 13,
   fontWeight: 600,
+  textAlign: "left",
   cursor: "pointer",
   fontFamily: "inherit"
 };
 
-// MODAL STYLES
+const actionButtonStyle = {
+  border: "none",
+  background: "transparent",
+  borderRadius: 8,
+  minHeight: 40,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 7,
+  color: "#68798d",
+  fontSize: 12,
+  fontWeight: 650,
+  cursor: "pointer",
+  fontFamily: "inherit"
+};
 
 const modalOverlayStyle = {
   position: "fixed",
   inset: 0,
-  zIndex: 1000,
-  background: "rgba(12,25,45,.58)",
+  background: "rgba(12,25,43,0.52)",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  padding: 16
+  padding: 18,
+  zIndex: 9999
 };
 
-const modalStyle = {
+const modalCardStyle = {
   width: "100%",
-  maxWidth: 480,
-  maxHeight: "90vh",
-  overflowY: "auto",
+  maxWidth: 440,
   background: "#fff",
-  borderRadius: 18,
-  padding: 22,
-  boxShadow: "0 20px 60px rgba(0,0,0,.2)"
+  borderRadius: 16,
+  padding: 20,
+  boxShadow: "0 15px 50px rgba(0,0,0,0.2)",
+  boxSizing: "border-box"
 };
 
-const modalHeaderStyle = {
+const modalCloseStyle = {
+  border: "none",
+  background: "#f1f5f9",
+  color: "#52647a",
+  borderRadius: "50%",
+  width: 32,
+  height: 32,
   display: "flex",
   alignItems: "center",
-  justifyContent: "space-between",
-  marginBottom: 18
-};
-
-const closeButtonStyle = {
-  width: 36,
-  height: 36,
-  border: 0,
-  borderRadius: 10,
-  background: "#f1f4f8",
-  color: "#52647c",
-  display: "grid",
-  placeItems: "center",
+  justifyContent: "center",
   cursor: "pointer"
 };
 
-const modalActionsStyle = {
-  display: "flex",
-  justifyContent: "flex-end",
-  gap: 10,
-  marginTop: 20,
-  flexWrap: "wrap"
-};
-
-const cancelButtonStyle = {
-  border: "1px solid #dce5f0",
+const secondaryButtonStyle = {
+  border: "1px solid #dce4ed",
   background: "#fff",
-  color: "#61728a",
-  borderRadius: 10,
-  padding: "11px 16px",
-  fontWeight: 700,
+  color: "#52647a",
+  borderRadius: 9,
+  padding: "10px 15px",
+  fontWeight: 650,
   cursor: "pointer",
   fontFamily: "inherit"
 };
 
 const primaryButtonStyle = {
-  border: 0,
-  background: "#174c91",
+  border: "none",
+  background: "#1557a6",
   color: "#fff",
-  borderRadius: 10,
-  padding: "11px 16px",
-  fontWeight: 700,
+  borderRadius: 9,
+  padding: "10px 16px",
+  fontWeight: 650,
+  cursor: "pointer",
   display: "inline-flex",
   alignItems: "center",
-  justifyContent: "center",
-  gap: 8,
-  cursor: "pointer",
+  gap: 7,
   fontFamily: "inherit"
 };
