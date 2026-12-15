@@ -15,6 +15,7 @@ import {
 const BUCKET = "community-media";
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
+const MEDIA_MAX_HEIGHT = 340;
 
 export default function Community({ session, lang = "en" }) {
   const [posts, setPosts] = useState([]);
@@ -53,6 +54,73 @@ export default function Community({ session, lang = "en" }) {
     cursor: "pointer"
   };
 
+  // GET NAME AND AVATAR FROM GOOGLE ACCOUNT
+  const getGoogleProfile = () => {
+    const metadata = user?.user_metadata || {};
+
+    const name =
+      metadata.full_name ||
+      metadata.name ||
+      metadata.display_name ||
+      metadata.given_name ||
+      user?.email?.split("@")[0] ||
+      "WORKSPACE Member";
+
+    const avatar =
+      metadata.avatar_url ||
+      metadata.picture ||
+      metadata.photo_url ||
+      null;
+
+    return { name, avatar };
+  };
+
+  // SYNC CURRENT USER PROFILE
+  const syncProfile = async () => {
+    if (!user) return;
+
+    const googleProfile = getGoogleProfile();
+
+    const { data: existingProfile, error: readError } =
+      await supabase
+        .from("profiles")
+        .select("id, display_name, avatar_url")
+        .eq("id", user.id)
+        .maybeSingle();
+
+    if (readError) {
+      console.error("Profile read error:", readError);
+      return;
+    }
+
+    if (!existingProfile) {
+      console.warn("Profile not found for current user.");
+      return;
+    }
+
+    const updates = {};
+
+    if (!existingProfile.display_name) {
+      updates.display_name = googleProfile.name;
+    }
+
+    if (!existingProfile.avatar_url && googleProfile.avatar) {
+      updates.avatar_url = googleProfile.avatar;
+    }
+
+    if (Object.keys(updates).length > 0) {
+      const { error } = await supabase
+        .from("profiles")
+        .update(updates)
+        .eq("id", user.id);
+
+      if (error) {
+        console.error("Profile update error:", error);
+      }
+    }
+  };
+
+  // LOAD POSTS
   const loadPosts = async () => {
     setLoading(true);
 
@@ -104,21 +172,45 @@ export default function Community({ session, lang = "en" }) {
       profiles.map(p => [p.id, p])
     );
 
-    const enriched = (data || []).map(post => ({
-      ...post,
-      profile: profileMap[post.user_id],
-      likes: likes.filter(l => l.post_id === post.id),
-      comments: comments.filter(c => c.post_id === post.id)
-    }));
+    const googleProfile = getGoogleProfile();
+
+    const enriched = (data || []).map(post => {
+      const profile = profileMap[post.user_id];
+
+      return {
+        ...post,
+        profile: {
+          ...profile,
+          display_name:
+            profile?.display_name ||
+            (post.user_id === user?.id
+              ? googleProfile.name
+              : "WORKSPACE Member"),
+          avatar_url:
+            profile?.avatar_url ||
+            (post.user_id === user?.id
+              ? googleProfile.avatar
+              : null)
+        },
+        likes: likes.filter(l => l.post_id === post.id),
+        comments: comments.filter(c => c.post_id === post.id)
+      };
+    });
 
     setPosts(enriched);
     setLoading(false);
   };
 
   useEffect(() => {
-    loadPosts();
-  }, []);
+    const initialize = async () => {
+      await syncProfile();
+      await loadPosts();
+    };
 
+    initialize();
+  }, [user?.id]);
+
+  // MEDIA PREVIEW
   useEffect(() => {
     if (!mediaFile) {
       setPreview(null);
@@ -131,6 +223,7 @@ export default function Community({ session, lang = "en" }) {
     return () => URL.revokeObjectURL(url);
   }, [mediaFile]);
 
+  // SELECT MEDIA
   const selectMedia = (e) => {
     const file = e.target.files?.[0];
 
@@ -150,7 +243,7 @@ export default function Community({ session, lang = "en" }) {
 
     if (isImage && file.size > MAX_IMAGE_SIZE) {
       alert(kh
-        ? "រូបភាពមានទំហំធំពេក។ អតិបរមា 10MB។"
+        ? "រូបភាពធំពេក។ អតិបរមា 10MB។"
         : "Image is too large. Maximum size is 10MB."
       );
       e.target.value = "";
@@ -159,7 +252,7 @@ export default function Community({ session, lang = "en" }) {
 
     if (isVideo && file.size > MAX_VIDEO_SIZE) {
       alert(kh
-        ? "វីដេអូមានទំហំធំពេក។ អតិបរមា 50MB។"
+        ? "វីដេអូធំពេក។ អតិបរមា 50MB។"
         : "Video is too large. Maximum size is 50MB."
       );
       e.target.value = "";
@@ -169,6 +262,7 @@ export default function Community({ session, lang = "en" }) {
     setMediaFile(file);
   };
 
+  // REMOVE MEDIA
   const removeMedia = () => {
     setMediaFile(null);
     setPreview(null);
@@ -178,6 +272,7 @@ export default function Community({ session, lang = "en" }) {
     }
   };
 
+  // CREATE POST
   const createPost = async (e) => {
     e.preventDefault();
 
@@ -192,6 +287,7 @@ export default function Community({ session, lang = "en" }) {
     try {
       if (mediaFile) {
         const extension = mediaFile.name.split(".").pop();
+
         const fileName =
           `${user.id}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
 
@@ -213,6 +309,7 @@ export default function Community({ session, lang = "en" }) {
           .getPublicUrl(uploadData.path);
 
         mediaUrl = publicData.publicUrl;
+
         mediaType = mediaFile.type.startsWith("image/")
           ? "image"
           : "video";
@@ -243,11 +340,13 @@ export default function Community({ session, lang = "en" }) {
       }
 
       alert(error.message || "Unable to create post.");
+
     } finally {
       setPosting(false);
     }
   };
 
+  // LIKE
   const toggleLike = async (post) => {
     if (!user) return;
 
@@ -265,6 +364,7 @@ export default function Community({ session, lang = "en" }) {
         alert(error.message);
         return;
       }
+
     } else {
       const { error } = await supabase
         .from("likes")
@@ -282,6 +382,7 @@ export default function Community({ session, lang = "en" }) {
     await loadPosts();
   };
 
+  // COMMENT
   const addComment = async (postId) => {
     const text = commentText[postId]?.trim();
 
@@ -308,12 +409,25 @@ export default function Community({ session, lang = "en" }) {
     await loadPosts();
   };
 
+  // MEDIA STYLE
+  const mediaStyle = {
+    width: "100%",
+    maxHeight: MEDIA_MAX_HEIGHT,
+    objectFit: "contain",
+    display: "block",
+    borderRadius: 12,
+    background: "#f3f6fa",
+    marginBottom: 16
+  };
+
   return (
     <div style={{
       maxWidth: 760,
       margin: "0 auto",
       padding: "20px 12px"
     }}>
+
+      {/* COMMUNITY HEADER */}
 
       <div style={{ marginBottom: 22 }}>
         <h2 style={{ marginBottom: 6 }}>
@@ -356,7 +470,7 @@ export default function Community({ session, lang = "en" }) {
           }}
         />
 
-        {/* MEDIA PREVIEW */}
+        {/* PREVIEW */}
 
         {preview && (
           <div style={{
@@ -371,23 +485,14 @@ export default function Community({ session, lang = "en" }) {
               <img
                 src={preview}
                 alt="Preview"
-                style={{
-                  width: "100%",
-                  maxHeight: 350,
-                  objectFit: "contain",
-                  display: "block"
-                }}
+                style={mediaStyle}
               />
             ) : (
               <video
                 src={preview}
                 controls
                 playsInline
-                style={{
-                  width: "100%",
-                  maxHeight: 350,
-                  display: "block"
-                }}
+                style={mediaStyle}
               />
             )}
 
@@ -410,7 +515,6 @@ export default function Community({ session, lang = "en" }) {
             >
               <X size={18} />
             </button>
-
           </div>
         )}
 
@@ -458,7 +562,6 @@ export default function Community({ session, lang = "en" }) {
             hidden
             onChange={selectMedia}
           />
-
         </div>
 
         <div style={{
@@ -488,7 +591,6 @@ export default function Community({ session, lang = "en" }) {
               ? (kh ? "កំពុងបង្ហោះ..." : "Uploading...")
               : (kh ? "បង្ហោះ" : "Post")}
           </button>
-
         </div>
       </form>
 
@@ -555,16 +657,16 @@ export default function Community({ session, lang = "en" }) {
                     src={post.profile.avatar_url}
                     alt=""
                     style={{
-                      width: 42,
-                      height: 42,
+                      width: 44,
+                      height: 44,
                       borderRadius: "50%",
                       objectFit: "cover"
                     }}
                   />
                 ) : (
                   <div style={{
-                    width: 42,
-                    height: 42,
+                    width: 44,
+                    height: 44,
                     borderRadius: "50%",
                     background: "#e7f0ff",
                     display: "grid",
@@ -576,6 +678,7 @@ export default function Community({ session, lang = "en" }) {
 
                 <div>
                   <b>{author}</b>
+
                   <div style={{
                     fontSize: 12,
                     color: "#8a97a8"
@@ -583,7 +686,6 @@ export default function Community({ session, lang = "en" }) {
                     {new Date(post.created_at).toLocaleString()}
                   </div>
                 </div>
-
               </div>
 
               {/* POST TEXT */}
@@ -605,14 +707,7 @@ export default function Community({ session, lang = "en" }) {
                   src={post.media_url}
                   alt="Community upload"
                   loading="lazy"
-                  style={{
-                    width: "100%",
-                    maxHeight: 500,
-                    objectFit: "contain",
-                    borderRadius: 12,
-                    background: "#f3f6fa",
-                    marginBottom: 16
-                  }}
+                  style={mediaStyle}
                 />
               )}
 
@@ -625,11 +720,8 @@ export default function Community({ session, lang = "en" }) {
                   playsInline
                   preload="metadata"
                   style={{
-                    width: "100%",
-                    maxHeight: 450,
-                    borderRadius: 12,
-                    background: "#000",
-                    marginBottom: 16
+                    ...mediaStyle,
+                    background: "#000"
                   }}
                 />
               )}
@@ -668,7 +760,6 @@ export default function Community({ session, lang = "en" }) {
                   <MessageCircle size={17} />
                   {post.comments.length}
                 </button>
-
               </div>
 
               {/* COMMENTS */}
@@ -726,16 +817,13 @@ export default function Community({ session, lang = "en" }) {
                     >
                       <Send size={15} />
                     </button>
-
                   </div>
                 </div>
               )}
-
             </article>
           );
         })
       )}
-
     </div>
   );
 }
