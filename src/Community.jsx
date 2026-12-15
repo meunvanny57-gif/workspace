@@ -1,23 +1,57 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { supabase } from "./supabase";
 import {
   Send,
   Heart,
   MessageCircle,
   RefreshCw,
-  User
+  User,
+  Image,
+  Video,
+  X,
+  Loader2
 } from "lucide-react";
+
+const BUCKET = "community-media";
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
 
 export default function Community({ session, lang = "en" }) {
   const [posts, setPosts] = useState([]);
   const [content, setContent] = useState("");
+  const [mediaFile, setMediaFile] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [commentText, setCommentText] = useState({});
   const [openComments, setOpenComments] = useState({});
 
+  const fileInput = useRef(null);
+
   const user = session?.user;
   const kh = lang === "km";
+
+  const cardStyle = {
+    background: "#fff",
+    border: "1px solid #e5eaf1",
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 16,
+    color: "#172b4d"
+  };
+
+  const buttonStyle = {
+    border: "none",
+    background: "#edf4ff",
+    color: "#174c91",
+    padding: "10px 14px",
+    borderRadius: 10,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    cursor: "pointer"
+  };
 
   const loadPosts = async () => {
     setLoading(true);
@@ -85,29 +119,133 @@ export default function Community({ session, lang = "en" }) {
     loadPosts();
   }, []);
 
+  useEffect(() => {
+    if (!mediaFile) {
+      setPreview(null);
+      return;
+    }
+
+    const url = URL.createObjectURL(mediaFile);
+    setPreview(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [mediaFile]);
+
+  const selectMedia = (e) => {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    const isImage = file.type.startsWith("image/");
+    const isVideo = file.type.startsWith("video/");
+
+    if (!isImage && !isVideo) {
+      alert(kh
+        ? "សូមជ្រើសរើសរូបភាព ឬវីដេអូប៉ុណ្ណោះ។"
+        : "Please select an image or video."
+      );
+      e.target.value = "";
+      return;
+    }
+
+    if (isImage && file.size > MAX_IMAGE_SIZE) {
+      alert(kh
+        ? "រូបភាពមានទំហំធំពេក។ អតិបរមា 10MB។"
+        : "Image is too large. Maximum size is 10MB."
+      );
+      e.target.value = "";
+      return;
+    }
+
+    if (isVideo && file.size > MAX_VIDEO_SIZE) {
+      alert(kh
+        ? "វីដេអូមានទំហំធំពេក។ អតិបរមា 50MB។"
+        : "Video is too large. Maximum size is 50MB."
+      );
+      e.target.value = "";
+      return;
+    }
+
+    setMediaFile(file);
+  };
+
+  const removeMedia = () => {
+    setMediaFile(null);
+    setPreview(null);
+
+    if (fileInput.current) {
+      fileInput.current.value = "";
+    }
+  };
+
   const createPost = async (e) => {
     e.preventDefault();
 
-    if (!content.trim() || !user) return;
+    if ((!content.trim() && !mediaFile) || !user) return;
 
     setPosting(true);
 
-    const { error } = await supabase
-      .from("posts")
-      .insert({
-        user_id: user.id,
-        content: content.trim(),
-        post_type: "general"
-      });
+    let mediaUrl = null;
+    let mediaType = null;
+    let uploadedPath = null;
 
-    if (error) {
-      alert(error.message);
-    } else {
+    try {
+      if (mediaFile) {
+        const extension = mediaFile.name.split(".").pop();
+        const fileName =
+          `${user.id}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+
+        const { data: uploadData, error: uploadError } =
+          await supabase.storage
+            .from(BUCKET)
+            .upload(fileName, mediaFile, {
+              cacheControl: "3600",
+              upsert: false,
+              contentType: mediaFile.type
+            });
+
+        if (uploadError) throw uploadError;
+
+        uploadedPath = uploadData.path;
+
+        const { data: publicData } = supabase.storage
+          .from(BUCKET)
+          .getPublicUrl(uploadData.path);
+
+        mediaUrl = publicData.publicUrl;
+        mediaType = mediaFile.type.startsWith("image/")
+          ? "image"
+          : "video";
+      }
+
+      const { error } = await supabase
+        .from("posts")
+        .insert({
+          user_id: user.id,
+          content: content.trim(),
+          post_type: "general",
+          media_url: mediaUrl,
+          media_type: mediaType
+        });
+
+      if (error) throw error;
+
       setContent("");
-      await loadPosts();
-    }
+      removeMedia();
 
-    setPosting(false);
+      await loadPosts();
+
+    } catch (error) {
+      if (uploadedPath) {
+        await supabase.storage
+          .from(BUCKET)
+          .remove([uploadedPath]);
+      }
+
+      alert(error.message || "Unable to create post.");
+    } finally {
+      setPosting(false);
+    }
   };
 
   const toggleLike = async (post) => {
@@ -170,27 +308,6 @@ export default function Community({ session, lang = "en" }) {
     await loadPosts();
   };
 
-  const cardStyle = {
-    background: "#fff",
-    border: "1px solid #e5eaf1",
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 16,
-    color: "#172b4d"
-  };
-
-  const buttonStyle = {
-    border: "none",
-    background: "#edf4ff",
-    color: "#174c91",
-    padding: "10px 14px",
-    borderRadius: 10,
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 7,
-    cursor: "pointer"
-  };
-
   return (
     <div style={{
       maxWidth: 760,
@@ -205,10 +322,12 @@ export default function Community({ session, lang = "en" }) {
 
         <p style={{ color: "#718096", margin: 0 }}>
           {kh
-            ? "ចែករំលែកគំនិត និងបទពិសោធន៍ការងាររបស់អ្នក។"
-            : "Share your ideas and workplace experiences."}
+            ? "ចែករំលែកគំនិត រូបភាព និងវីដេអូរបស់អ្នក។"
+            : "Share your ideas, photos and videos."}
         </p>
       </div>
+
+      {/* CREATE POST */}
 
       <form onSubmit={createPost} style={cardStyle}>
 
@@ -237,28 +356,143 @@ export default function Community({ session, lang = "en" }) {
           }}
         />
 
+        {/* MEDIA PREVIEW */}
+
+        {preview && (
+          <div style={{
+            position: "relative",
+            marginTop: 14,
+            borderRadius: 12,
+            overflow: "hidden",
+            background: "#f3f6fa"
+          }}>
+
+            {mediaFile.type.startsWith("image/") ? (
+              <img
+                src={preview}
+                alt="Preview"
+                style={{
+                  width: "100%",
+                  maxHeight: 350,
+                  objectFit: "contain",
+                  display: "block"
+                }}
+              />
+            ) : (
+              <video
+                src={preview}
+                controls
+                playsInline
+                style={{
+                  width: "100%",
+                  maxHeight: 350,
+                  display: "block"
+                }}
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={removeMedia}
+              style={{
+                position: "absolute",
+                top: 10,
+                right: 10,
+                background: "#172b4d",
+                color: "#fff",
+                border: 0,
+                borderRadius: "50%",
+                width: 34,
+                height: 34,
+                display: "grid",
+                placeItems: "center"
+              }}
+            >
+              <X size={18} />
+            </button>
+
+          </div>
+        )}
+
+        {/* UPLOAD BUTTONS */}
+
+        <div style={{
+          display: "flex",
+          gap: 10,
+          flexWrap: "wrap",
+          marginTop: 14
+        }}>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (fileInput.current) {
+                fileInput.current.accept = "image/*";
+                fileInput.current.click();
+              }
+            }}
+            style={buttonStyle}
+          >
+            <Image size={18} />
+            {kh ? "រូបភាព" : "Photo"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (fileInput.current) {
+                fileInput.current.accept = "video/*";
+                fileInput.current.click();
+              }
+            }}
+            style={buttonStyle}
+          >
+            <Video size={18} />
+            {kh ? "វីដេអូ" : "Video"}
+          </button>
+
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*,video/*"
+            hidden
+            onChange={selectMedia}
+          />
+
+        </div>
+
         <div style={{
           display: "flex",
           justifyContent: "flex-end",
-          marginTop: 12
+          marginTop: 14
         }}>
+
           <button
             type="submit"
-            disabled={posting || !content.trim()}
+            disabled={
+              posting ||
+              (!content.trim() && !mediaFile)
+            }
             style={{
               ...buttonStyle,
               background: "#174c91",
               color: "#fff",
-              opacity: posting || !content.trim() ? 0.6 : 1
+              opacity: posting ? 0.6 : 1
             }}
           >
-            <Send size={16} />
             {posting
-              ? "Posting..."
-              : kh ? "បង្ហោះ" : "Post"}
+              ? <Loader2 size={17} />
+              : <Send size={16} />}
+
+            {posting
+              ? (kh ? "កំពុងបង្ហោះ..." : "Uploading...")
+              : (kh ? "បង្ហោះ" : "Post")}
           </button>
+
         </div>
       </form>
+
+      {/* POSTS HEADER */}
 
       <div style={{
         display: "flex",
@@ -278,6 +512,8 @@ export default function Community({ session, lang = "en" }) {
           {kh ? "ផ្ទុកឡើងវិញ" : "Refresh"}
         </button>
       </div>
+
+      {/* POSTS */}
 
       {loading ? (
         <p style={{ textAlign: "center", padding: 30 }}>
@@ -304,6 +540,8 @@ export default function Community({ session, lang = "en" }) {
 
           return (
             <article key={post.id} style={cardStyle}>
+
+              {/* AUTHOR */}
 
               <div style={{
                 display: "flex",
@@ -348,13 +586,55 @@ export default function Community({ session, lang = "en" }) {
 
               </div>
 
-              <p style={{
-                whiteSpace: "pre-wrap",
-                lineHeight: 1.7,
-                margin: "12px 0 18px"
-              }}>
-                {post.content}
-              </p>
+              {/* POST TEXT */}
+
+              {post.content && (
+                <p style={{
+                  whiteSpace: "pre-wrap",
+                  lineHeight: 1.7,
+                  margin: "12px 0 18px"
+                }}>
+                  {post.content}
+                </p>
+              )}
+
+              {/* POST IMAGE */}
+
+              {post.media_type === "image" && post.media_url && (
+                <img
+                  src={post.media_url}
+                  alt="Community upload"
+                  loading="lazy"
+                  style={{
+                    width: "100%",
+                    maxHeight: 500,
+                    objectFit: "contain",
+                    borderRadius: 12,
+                    background: "#f3f6fa",
+                    marginBottom: 16
+                  }}
+                />
+              )}
+
+              {/* POST VIDEO */}
+
+              {post.media_type === "video" && post.media_url && (
+                <video
+                  src={post.media_url}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  style={{
+                    width: "100%",
+                    maxHeight: 450,
+                    borderRadius: 12,
+                    background: "#000",
+                    marginBottom: 16
+                  }}
+                />
+              )}
+
+              {/* LIKE AND COMMENT */}
 
               <div style={{
                 borderTop: "1px solid #edf0f5",
@@ -391,6 +671,8 @@ export default function Community({ session, lang = "en" }) {
 
               </div>
 
+              {/* COMMENTS */}
+
               {openComments[post.id] && (
                 <div style={{ marginTop: 16 }}>
 
@@ -415,6 +697,7 @@ export default function Community({ session, lang = "en" }) {
                     gap: 8,
                     marginTop: 12
                   }}>
+
                     <input
                       value={commentText[post.id] || ""}
                       onChange={e => setCommentText(prev => ({
@@ -443,8 +726,8 @@ export default function Community({ session, lang = "en" }) {
                     >
                       <Send size={15} />
                     </button>
-                  </div>
 
+                  </div>
                 </div>
               )}
 
