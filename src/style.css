@@ -2965,3 +2965,93 @@ button {
     line-height: 1.6;
   }
 }
+/* WORKSPACE PROFILE — READABILITY UPGRADE */
+@media (max-width: 600px) {
+  /* Profile name */
+  .profile-identity h2 {
+    font-size: 23px;
+    font-weight: 800;
+    line-height: 1.35;
+    color: #192b4a;
+  }
+  /* User role */
+  .profile-identity p {
+    font-size: 17px;
+    font-weight: 500;
+    color: #647895;
+  }
+  /* Followers and Following numbers */
+  .profile-stats strong {
+    font-size: 25px;
+    font-weight: 800;
+    color: #2859a6;
+  }
+  /* Followers and Following labels */
+  .profile-stats span {
+    font-size: 17px;
+    font-weight: 500;
+    color: #647895;
+  }
+  /* Profile introduction */
+  .profile-bio {
+    font-size: 18px;
+    line-height: 1.7;
+    color: #344966;
+  }
+  .profile-muted {
+    font-size: 17px;
+    color: #8493a9;
+  }
+  /* Discover People heading */
+  .discover-heading h2 {
+    font-size: 26px;
+    font-weight: 800;
+    color: #192b4a;
+  }
+  .discover-heading .eyebrow {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+  }
+  /* Search People */
+  .people-search input {
+    font-size: 18px;
+    font-weight: 500;
+    color: #243957;
+  }
+  .people-search input::placeholder {
+    font-size: 17px;
+    color: #8795aa;
+  }
+  /* Discover People cards */
+  .person-card h3 {
+    font-size: 19px;
+    font-weight: 800;
+    color: #192b4a;
+  }
+  .person-card p {
+    font-size: 16px;
+    font-weight: 500;
+    color: #71829b;
+  }
+  .person-location {
+    font-size: 15px;
+  }
+  /* Follow button */
+  .follow-btn {
+    font-size: 17px;
+    font-weight: 700;
+    min-height: 52px;
+  }
+  /* Profile action buttons */
+  .profile-edit-btn,
+  .cover-upload-btn {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  /* Profile tabs */
+  .profile-tab {
+    font-size: 15px;
+    font-weight: 700;
+  }
+}
