@@ -15,7 +15,7 @@ import {
 const BUCKET = "community-media";
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
-const MEDIA_MAX_HEIGHT = 340;
+const MEDIA_MAX_HEIGHT = 280;
 
 export default function Community({ session, lang = "en" }) {
   const [posts, setPosts] = useState([]);
@@ -54,7 +54,7 @@ export default function Community({ session, lang = "en" }) {
     cursor: "pointer"
   };
 
-  // GET NAME AND AVATAR FROM GOOGLE ACCOUNT
+  // GET GOOGLE PROFILE INFORMATION
   const getGoogleProfile = () => {
     const metadata = user?.user_metadata || {};
 
@@ -75,13 +75,13 @@ export default function Community({ session, lang = "en" }) {
     return { name, avatar };
   };
 
-  // SYNC CURRENT USER PROFILE
+  // UPDATE DEFAULT PROFILE NAME
   const syncProfile = async () => {
     if (!user) return;
 
     const googleProfile = getGoogleProfile();
 
-    const { data: existingProfile, error: readError } =
+    const { data: profile, error: readError } =
       await supabase
         .from("profiles")
         .select("id, display_name, avatar_url")
@@ -93,18 +93,23 @@ export default function Community({ session, lang = "en" }) {
       return;
     }
 
-    if (!existingProfile) {
-      console.warn("Profile not found for current user.");
-      return;
-    }
+    if (!profile) return;
 
     const updates = {};
 
-    if (!existingProfile.display_name) {
+    const currentName = (profile.display_name || "")
+      .trim()
+      .toLowerCase();
+
+    if (
+      !currentName ||
+      currentName === "new member" ||
+      currentName === "new user"
+    ) {
       updates.display_name = googleProfile.name;
     }
 
-    if (!existingProfile.avatar_url && googleProfile.avatar) {
+    if (!profile.avatar_url && googleProfile.avatar) {
       updates.avatar_url = googleProfile.avatar;
     }
 
@@ -135,8 +140,11 @@ export default function Community({ session, lang = "en" }) {
       return;
     }
 
-    const userIds = [...new Set((data || []).map(p => p.user_id))];
-    const postIds = (data || []).map(p => p.id);
+    const userIds = [
+      ...new Set((data || []).map(post => post.user_id))
+    ];
+
+    const postIds = (data || []).map(post => post.id);
 
     let profiles = [];
     let likes = [];
@@ -169,7 +177,7 @@ export default function Community({ session, lang = "en" }) {
     }
 
     const profileMap = Object.fromEntries(
-      profiles.map(p => [p.id, p])
+      profiles.map(profile => [profile.id, profile])
     );
 
     const googleProfile = getGoogleProfile();
@@ -177,23 +185,39 @@ export default function Community({ session, lang = "en" }) {
     const enriched = (data || []).map(post => {
       const profile = profileMap[post.user_id];
 
+      let displayName =
+        profile?.display_name || "WORKSPACE Member";
+
+      let avatarUrl = profile?.avatar_url || null;
+
+      // Use Google account information for current user
+      if (post.user_id === user?.id) {
+        if (
+          !displayName ||
+          displayName.trim().toLowerCase() === "new member" ||
+          displayName.trim().toLowerCase() === "new user"
+        ) {
+          displayName = googleProfile.name;
+        }
+
+        if (!avatarUrl) {
+          avatarUrl = googleProfile.avatar;
+        }
+      }
+
       return {
         ...post,
         profile: {
           ...profile,
-          display_name:
-            profile?.display_name ||
-            (post.user_id === user?.id
-              ? googleProfile.name
-              : "WORKSPACE Member"),
-          avatar_url:
-            profile?.avatar_url ||
-            (post.user_id === user?.id
-              ? googleProfile.avatar
-              : null)
+          display_name: displayName,
+          avatar_url: avatarUrl
         },
-        likes: likes.filter(l => l.post_id === post.id),
-        comments: comments.filter(c => c.post_id === post.id)
+        likes: likes.filter(
+          like => like.post_id === post.id
+        ),
+        comments: comments.filter(
+          comment => comment.post_id === post.id
+        )
       };
     });
 
@@ -201,6 +225,7 @@ export default function Community({ session, lang = "en" }) {
     setLoading(false);
   };
 
+  // INITIALIZE
   useEffect(() => {
     const initialize = async () => {
       await syncProfile();
@@ -237,6 +262,7 @@ export default function Community({ session, lang = "en" }) {
         ? "សូមជ្រើសរើសរូបភាព ឬវីដេអូប៉ុណ្ណោះ។"
         : "Please select an image or video."
       );
+
       e.target.value = "";
       return;
     }
@@ -246,6 +272,7 @@ export default function Community({ session, lang = "en" }) {
         ? "រូបភាពធំពេក។ អតិបរមា 10MB។"
         : "Image is too large. Maximum size is 10MB."
       );
+
       e.target.value = "";
       return;
     }
@@ -255,6 +282,7 @@ export default function Community({ session, lang = "en" }) {
         ? "វីដេអូធំពេក។ អតិបរមា 50MB។"
         : "Video is too large. Maximum size is 50MB."
       );
+
       e.target.value = "";
       return;
     }
@@ -417,7 +445,7 @@ export default function Community({ session, lang = "en" }) {
     display: "block",
     borderRadius: 12,
     background: "#f3f6fa",
-    marginBottom: 16
+    margin: "12px auto 16px"
   };
 
   return (
@@ -427,7 +455,7 @@ export default function Community({ session, lang = "en" }) {
       padding: "20px 12px"
     }}>
 
-      {/* COMMUNITY HEADER */}
+      {/* HEADER */}
 
       <div style={{ marginBottom: 22 }}>
         <h2 style={{ marginBottom: 6 }}>
@@ -478,7 +506,8 @@ export default function Community({ session, lang = "en" }) {
             marginTop: 14,
             borderRadius: 12,
             overflow: "hidden",
-            background: "#f3f6fa"
+            background: "#f3f6fa",
+            maxHeight: MEDIA_MAX_HEIGHT
           }}>
 
             {mediaFile.type.startsWith("image/") ? (
@@ -492,6 +521,7 @@ export default function Community({ session, lang = "en" }) {
                 src={preview}
                 controls
                 playsInline
+                preload="metadata"
                 style={mediaStyle}
               />
             )}
@@ -688,7 +718,7 @@ export default function Community({ session, lang = "en" }) {
                 </div>
               </div>
 
-              {/* POST TEXT */}
+              {/* TEXT */}
 
               {post.content && (
                 <p style={{
@@ -700,7 +730,7 @@ export default function Community({ session, lang = "en" }) {
                 </p>
               )}
 
-              {/* POST IMAGE */}
+              {/* IMAGE */}
 
               {post.media_type === "image" && post.media_url && (
                 <img
@@ -711,14 +741,14 @@ export default function Community({ session, lang = "en" }) {
                 />
               )}
 
-              {/* POST VIDEO */}
+              {/* VIDEO */}
 
               {post.media_type === "video" && post.media_url && (
                 <video
                   src={post.media_url}
                   controls
                   playsInline
-                  preload="metadata"
+                  preload="auto"
                   style={{
                     ...mediaStyle,
                     background: "#000"
@@ -726,7 +756,7 @@ export default function Community({ session, lang = "en" }) {
                 />
               )}
 
-              {/* LIKE AND COMMENT */}
+              {/* ACTIONS */}
 
               <div style={{
                 borderTop: "1px solid #edf0f5",
