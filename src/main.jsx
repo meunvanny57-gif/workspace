@@ -98,6 +98,7 @@ const translations = {
 
     mobileHome: "Home",
     mobileCommunity: "Community",
+    mobileAskAI: "Ask AI",
     mobileJobs: "Jobs",
     mobileProfile: "Profile",
 
@@ -171,6 +172,7 @@ const translations = {
 
     mobileHome: "ទំព័រដើម",
     mobileCommunity: "សហគមន៍",
+    mobileAskAI: "សួរ AI",
     mobileJobs: "ការងារ",
     mobileProfile: "គណនី",
 
@@ -1252,6 +1254,7 @@ function App() {
         <button
           className={active === "home" ? "active" : ""}
           onClick={() => setActive("home")}
+          aria-label={t.mobileHome}
         >
           <Home size={19} />
           <small>{t.mobileHome}</small>
@@ -1260,14 +1263,34 @@ function App() {
         <button
           className={active === "community" ? "active" : ""}
           onClick={() => setActive("community")}
+          aria-label={t.mobileCommunity}
         >
           <Users size={19} />
           <small>{t.mobileCommunity}</small>
         </button>
 
+        {/* CENTER ASK AI BUTTON */}
+
+        <button
+          className={`mobile-ask-ai ${
+            active === "labor" ? "active" : ""
+          }`}
+          onClick={() => {
+            setActive("labor");
+            setMobileMenu(false);
+          }}
+          aria-label={t.mobileAskAI}
+        >
+          <span className="mobile-ask-ai-icon">
+            <Bot size={22} />
+          </span>
+          <small>{t.mobileAskAI}</small>
+        </button>
+
         <button
           className={active === "jobs" ? "active" : ""}
           onClick={() => setActive("jobs")}
+          aria-label={t.mobileJobs}
         >
           <BriefcaseBusiness size={19} />
           <small>{t.mobileJobs}</small>
@@ -1276,20 +1299,27 @@ function App() {
         <button
           className={active === "notifications" ? "active" : ""}
           onClick={() => setActive("notifications")}
+          aria-label={t.notifications}
         >
-          <Bell size={19} />
-          <small>{t.notifications}</small>
+          <span className="mobile-nav-icon-wrap">
+            <Bell size={19} />
 
-          {unreadCount > 0 && (
-            <span className="mobile-notification-badge">
-              {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
-          )}
+            {unreadCount > 0 && (
+              <span className="mobile-notification-badge">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </span>
+
+          <small>
+            {lang === "km" ? "ជូនដំណឹង" : "Alerts"}
+          </small>
         </button>
 
         <button
           className={active === "profile" ? "active" : ""}
           onClick={() => setActive("profile")}
+          aria-label={t.mobileProfile}
         >
           <User size={19} />
           <small>{t.mobileProfile}</small>
