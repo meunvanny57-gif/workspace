@@ -1,0 +1,574 @@
+import React, { useEffect, useState } from "react";
+import {
+  User,
+  MapPin,
+  Users,
+  UserPlus,
+  UserCheck,
+  Camera,
+  Save,
+  Search,
+  RefreshCw,
+  Edit3
+} from "lucide-react";
+
+import { supabase } from "./supabase";
+import "./style.css";
+
+export default function Profile({ session, lang = "en" }) {
+  const userId = session?.user?.id;
+  const isKhmer = lang === "km";
+
+  const [profile, setProfile] = useState(null);
+  const [people, setPeople] = useState([]);
+  const [following, setFollowing] = useState([]);
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const [form, setForm] = useState({
+    display_name: "",
+    bio: "",
+    location: "",
+    user_type: ""
+  });
+
+  const txt = {
+    profile: isKhmer ? "ប្រវត្តិរូបរបស់ខ្ញុំ" : "My Profile",
+    discover: isKhmer ? "ស្វែងរកអ្នកប្រើប្រាស់" : "Discover People",
+    edit: isKhmer ? "កែប្រវត្តិរូប" : "Edit Profile",
+    save: isKhmer ? "រក្សាទុក" : "Save Changes",
+    cancel: isKhmer ? "បោះបង់" : "Cancel",
+    name: isKhmer ? "ឈ្មោះ" : "Display Name",
+    bio: isKhmer ? "អំពីខ្ញុំ" : "About Me",
+    location: isKhmer ? "ទីតាំង" : "Location",
+    role: isKhmer ? "ប្រភេទអ្នកប្រើប្រាស់" : "Professional Role",
+    followers: isKhmer ? "អ្នកតាមដាន" : "Followers",
+    following: isKhmer ? "កំពុងតាមដាន" : "Following",
+    follow: isKhmer ? "តាមដាន" : "Follow",
+    unfollow: isKhmer ? "ឈប់តាមដាន" : "Following",
+    search: isKhmer ? "ស្វែងរកមនុស្ស..." : "Search people...",
+    empty: isKhmer ? "មិនទាន់មានអ្នកប្រើប្រាស់ទេ" : "No people found",
+    loading: isKhmer ? "កំពុងផ្ទុក..." : "Loading...",
+    upload: isKhmer ? "ប្ដូររូបភាព" : "Change Photo",
+    professional: isKhmer ? "អ្នកជំនាញ" : "Professional",
+    student: isKhmer ? "និស្សិត" : "Student",
+    employer: isKhmer ? "និយោជក" : "Employer",
+    jobseeker: isKhmer ? "អ្នកស្វែងរកការងារ" : "Job Seeker"
+  };
+
+  const loadData = async () => {
+    if (!userId) return;
+
+    setLoading(true);
+
+    const { data: myProfile, error } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (error) {
+      console.error(error.message);
+      setLoading(false);
+      return;
+    }
+
+    const currentProfile = myProfile || {
+      id: userId,
+      display_name:
+        session.user.user_metadata?.full_name ||
+        session.user.user_metadata?.name ||
+        session.user.email?.split("@")[0] ||
+        "",
+      bio: "",
+      location: "",
+      user_type: "",
+      avatar_url: ""
+    };
+
+    setProfile(currentProfile);
+
+    setForm({
+      display_name: currentProfile.display_name || "",
+      bio: currentProfile.bio || "",
+      location: currentProfile.location || "",
+      user_type: currentProfile.user_type || ""
+    });
+
+    const [
+      followingResult,
+      followersResult,
+      followingCountResult,
+      peopleResult
+    ] = await Promise.all([
+      supabase
+        .from("follows")
+        .select("following_id")
+        .eq("follower_id", userId),
+
+      supabase
+        .from("follows")
+        .select("id", { count: "exact", head: true })
+        .eq("following_id", userId),
+
+      supabase
+        .from("follows")
+        .select("id", { count: "exact", head: true })
+        .eq("follower_id", userId),
+
+      supabase
+        .from("profiles")
+        .select("id,display_name,avatar_url,bio,location,user_type")
+        .neq("id", userId)
+        .order("created_at", { ascending: false })
+        .limit(50)
+    ]);
+
+    setFollowing(
+      (followingResult.data || []).map(row => row.following_id)
+    );
+
+    setFollowersCount(followersResult.count || 0);
+    setFollowingCount(followingCountResult.count || 0);
+    setPeople(peopleResult.data || []);
+
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [userId]);
+
+  const saveProfile = async () => {
+    if (!form.display_name.trim()) {
+      alert(isKhmer ? "សូមបញ្ចូលឈ្មោះរបស់អ្នក" : "Please enter your name");
+      return;
+    }
+
+    setSaving(true);
+
+    const { data, error } = await supabase
+      .from("profiles")
+      .upsert(
+        {
+          id: userId,
+          display_name: form.display_name.trim(),
+          bio: form.bio.trim(),
+          location: form.location.trim(),
+          user_type: form.user_type,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "id" }
+      )
+      .select()
+      .single();
+
+    if (error) {
+      alert(error.message);
+    } else {
+      setProfile(prev => ({ ...prev, ...data }));
+      setEditing(false);
+      alert(isKhmer ? "រក្សាទុកបានជោគជ័យ!" : "Profile updated successfully!");
+    }
+
+    setSaving(false);
+  };
+
+  const uploadAvatar = async (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Please select an image file.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Image must be smaller than 5MB.");
+      return;
+    }
+
+    setUploading(true);
+
+    const extension = file.name.split(".").pop() || "jpg";
+
+    const filePath =
+      `avatars/${userId}/${Date.now()}.${extension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("community-media")
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false
+      });
+
+    if (uploadError) {
+      alert(uploadError.message);
+      setUploading(false);
+      return;
+    }
+
+    const { data: publicData } = supabase.storage
+      .from("community-media")
+      .getPublicUrl(filePath);
+
+    const avatarUrl = publicData.publicUrl;
+
+    const { error: updateError } = await supabase
+      .from("profiles")
+      .upsert(
+        {
+          id: userId,
+          avatar_url: avatarUrl,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "id" }
+      );
+
+    if (updateError) {
+      alert(updateError.message);
+    } else {
+      setProfile(prev => ({ ...prev, avatar_url: avatarUrl }));
+      alert(isKhmer ? "ប្ដូររូបភាពបានជោគជ័យ!" : "Profile photo updated!");
+    }
+
+    setUploading(false);
+    event.target.value = "";
+  };
+
+  const toggleFollow = async (targetId) => {
+    const isFollowing = following.includes(targetId);
+
+    if (isFollowing) {
+      const { error } = await supabase
+        .from("follows")
+        .delete()
+        .eq("follower_id", userId)
+        .eq("following_id", targetId);
+
+      if (error) {
+        alert(error.message);
+        return;
+      }
+
+      setFollowing(prev => prev.filter(id => id !== targetId));
+      setFollowingCount(prev => Math.max(0, prev - 1));
+    } else {
+      const { error } = await supabase
+        .from("follows")
+        .insert({
+          follower_id: userId,
+          following_id: targetId
+        });
+
+      if (error) {
+        alert(error.message);
+        return;
+      }
+
+      setFollowing(prev => [...prev, targetId]);
+      setFollowingCount(prev => prev + 1);
+    }
+  };
+
+  const filteredPeople = people.filter(person =>
+    (person.display_name || "")
+      .toLowerCase()
+      .includes(search.toLowerCase())
+  );
+
+  if (loading) {
+    return (
+      <div className="profile-loading">
+        <RefreshCw size={22} />
+        <p>{txt.loading}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="profile-page">
+
+      <div className="profile-tabs">
+        <button className="profile-tab active">
+          <User size={17} />
+          {txt.profile}
+        </button>
+
+        <button
+          className="profile-tab"
+          onClick={() =>
+            document.getElementById("discover-people")
+              ?.scrollIntoView({ behavior: "smooth" })
+          }
+        >
+          <Users size={17} />
+          {txt.discover}
+        </button>
+      </div>
+
+      {/* MY PROFILE */}
+
+      <section className="profile-card">
+
+        <div className="profile-cover" />
+
+        <div className="profile-main">
+
+          <div className="profile-avatar-wrap">
+
+            <div className="profile-avatar">
+              {profile?.avatar_url ? (
+                <img src={profile.avatar_url} alt="Profile" />
+              ) : (
+                <User size={42} />
+              )}
+            </div>
+
+            <label className="avatar-upload">
+              <Camera size={15} />
+              <input
+                type="file"
+                accept="image/*"
+                onChange={uploadAvatar}
+                disabled={uploading}
+              />
+            </label>
+
+          </div>
+
+          <div className="profile-identity">
+            <h2>{profile?.display_name || "Workspace User"}</h2>
+
+            <p>
+              {profile?.user_type || txt.professional}
+            </p>
+
+            {profile?.location && (
+              <span>
+                <MapPin size={14} />
+                {profile.location}
+              </span>
+            )}
+          </div>
+
+          <button
+            className="profile-edit-btn"
+            onClick={() => setEditing(!editing)}
+          >
+            <Edit3 size={15} />
+            {txt.edit}
+          </button>
+
+        </div>
+
+        {uploading && (
+          <p className="profile-status">{txt.loading}</p>
+        )}
+
+        <div className="profile-stats">
+
+          <div>
+            <strong>{followersCount}</strong>
+            <span>{txt.followers}</span>
+          </div>
+
+          <div>
+            <strong>{followingCount}</strong>
+            <span>{txt.following}</span>
+          </div>
+
+        </div>
+
+        <div className="profile-bio">
+          {profile?.bio || (
+            <span className="profile-muted">
+              {isKhmer
+                ? "បន្ថែមព័ត៌មានអំពីខ្លួនអ្នក..."
+                : "Add a short introduction about yourself..."}
+            </span>
+          )}
+        </div>
+
+        {/* EDIT FORM */}
+
+        {editing && (
+          <div className="profile-edit-form">
+
+            <label>
+              {txt.name}
+              <input
+                value={form.display_name}
+                onChange={e =>
+                  setForm({ ...form, display_name: e.target.value })
+                }
+                maxLength={80}
+              />
+            </label>
+
+            <label>
+              {txt.bio}
+              <textarea
+                value={form.bio}
+                onChange={e =>
+                  setForm({ ...form, bio: e.target.value })
+                }
+                maxLength={300}
+                rows={4}
+              />
+            </label>
+
+            <label>
+              {txt.location}
+              <input
+                value={form.location}
+                onChange={e =>
+                  setForm({ ...form, location: e.target.value })
+                }
+                maxLength={100}
+              />
+            </label>
+
+            <label>
+              {txt.role}
+              <select
+                value={form.user_type}
+                onChange={e =>
+                  setForm({ ...form, user_type: e.target.value })
+                }
+              >
+                <option value="">{txt.professional}</option>
+                <option value="Professional">{txt.professional}</option>
+                <option value="Student">{txt.student}</option>
+                <option value="Employer">{txt.employer}</option>
+                <option value="Job Seeker">{txt.jobseeker}</option>
+              </select>
+            </label>
+
+            <div className="profile-form-actions">
+
+              <button
+                className="profile-save-btn"
+                onClick={saveProfile}
+                disabled={saving}
+              >
+                <Save size={15} />
+                {saving ? txt.loading : txt.save}
+              </button>
+
+              <button
+                className="profile-cancel-btn"
+                onClick={() => setEditing(false)}
+              >
+                {txt.cancel}
+              </button>
+
+            </div>
+
+          </div>
+        )}
+
+      </section>
+
+      {/* DISCOVER PEOPLE */}
+
+      <section className="discover-section" id="discover-people">
+
+        <div className="discover-heading">
+          <div>
+            <div className="eyebrow">WORKSPACE NETWORK</div>
+            <h2>{txt.discover}</h2>
+          </div>
+
+          <button
+            className="profile-refresh-btn"
+            onClick={loadData}
+          >
+            <RefreshCw size={16} />
+          </button>
+        </div>
+
+        <div className="people-search">
+          <Search size={17} />
+          <input
+            placeholder={txt.search}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+
+        <div className="people-grid">
+
+          {filteredPeople.length === 0 ? (
+            <div className="people-empty">
+              {txt.empty}
+            </div>
+          ) : (
+            filteredPeople.map(person => {
+              const isFollowing = following.includes(person.id);
+
+              return (
+                <article className="person-card" key={person.id}>
+
+                  <div className="person-avatar">
+                    {person.avatar_url ? (
+                      <img
+                        src={person.avatar_url}
+                        alt={person.display_name || "User"}
+                      />
+                    ) : (
+                      <User size={30} />
+                    )}
+                  </div>
+
+                  <h3>
+                    {person.display_name || "Workspace User"}
+                  </h3>
+
+                  <p>
+                    {person.user_type || txt.professional}
+                  </p>
+
+                  {person.location && (
+                    <span className="person-location">
+                      <MapPin size={12} />
+                      {person.location}
+                    </span>
+                  )}
+
+                  <button
+                    className={`follow-btn ${isFollowing ? "following" : ""}`}
+                    onClick={() => toggleFollow(person.id)}
+                  >
+                    {isFollowing ? (
+                      <>
+                        <UserCheck size={15} />
+                        {txt.unfollow}
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus size={15} />
+                        {txt.follow}
+                      </>
+                    )}
+                  </button>
+
+                </article>
+              );
+            })
+          )}
+
+        </div>
+
+      </section>
+
+    </div>
+  );
+}
