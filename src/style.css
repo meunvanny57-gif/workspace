@@ -3055,3 +3055,78 @@ button {
     font-weight: 700;
   }
 }
+/* =====================================
+   WORKSPACE TYPOGRAPHY SYSTEM V1
+   Balanced Mobile Typography
+===================================== */
+
+:root {
+  --ws-font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Noto Sans Khmer",
+    "Khmer OS System",
+    sans-serif;
+
+  --ws-navy: #192b4a;
+  --ws-text: #344966;
+  --ws-muted: #71829b;
+  --ws-blue: #2859a6;
+
+  --ws-title: 26px;
+  --ws-section: 23px;
+  --ws-name: 20px;
+  --ws-body: 16px;
+  --ws-description: 15px;
+  --ws-button: 15px;
+}
+
+body {
+  font-family: var(--ws-font-family);
+  color: var(--ws-text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1 {
+  font-size: var(--ws-title);
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ws-navy);
+}
+
+h2 {
+  font-size: var(--ws-section);
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--ws-navy);
+}
+
+h3 {
+  font-size: var(--ws-name);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ws-navy);
+}
+
+p {
+  line-height: 1.6;
+}
+
+input,
+textarea,
+select {
+  font-family: var(--ws-font-family);
+  font-size: var(--ws-body);
+}
+
+button {
+  font-family: var(--ws-font-family);
+  font-size: var(--ws-button);
+}
+
+/* Keep existing bottom navigation unchanged */
+.mobile-nav,
+.mobile-nav button {
+  font-family: var(--ws-font-family);
+}
