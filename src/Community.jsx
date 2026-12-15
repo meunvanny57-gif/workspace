@@ -9,7 +9,13 @@ import {
   Image,
   Video,
   X,
-  Loader2
+  Loader2,
+  MoreHorizontal,
+  Edit3,
+  Trash2,
+  Copy,
+  Check,
+  Clock
 } from "lucide-react";
 
 const BUCKET = "community-media";
@@ -22,15 +28,75 @@ export default function Community({ session, lang = "en" }) {
   const [content, setContent] = useState("");
   const [mediaFile, setMediaFile] = useState(null);
   const [preview, setPreview] = useState(null);
+
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
+
   const [commentText, setCommentText] = useState({});
   const [openComments, setOpenComments] = useState({});
+
+  const [activeMenu, setActiveMenu] = useState(null);
+  const [editingPost, setEditingPost] = useState(null);
+  const [editContent, setEditContent] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [deletingPost, setDeletingPost] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const [copiedPost, setCopiedPost] = useState(null);
 
   const fileInput = useRef(null);
 
   const user = session?.user;
   const kh = lang === "km";
+
+  const t = {
+    community: kh ? "សហគមន៍ WORKSPACE" : "WORKSPACE Community",
+    subtitle: kh
+      ? "ចែករំលែកគំនិត រូបភាព និងវីដេអូរបស់អ្នក។"
+      : "Share your ideas, photos and videos.",
+    create: kh ? "បង្កើត Post ថ្មី" : "Create a post",
+    placeholder: kh
+      ? "តើអ្នកចង់ចែករំលែកអ្វី?"
+      : "What would you like to share?",
+    photo: kh ? "រូបភាព" : "Photo",
+    video: kh ? "វីដេអូ" : "Video",
+    post: kh ? "បង្ហោះ" : "Post",
+    uploading: kh ? "កំពុងបង្ហោះ..." : "Uploading...",
+    latest: kh ? "ព័ត៌មានថ្មីៗ" : "Latest posts",
+    refresh: kh ? "ផ្ទុកឡើងវិញ" : "Refresh",
+    noPosts: kh
+      ? "មិនទាន់មាន Post ទេ។ សូមបង្កើត Post ដំបូង!"
+      : "No posts yet. Be the first to share!",
+    edit: kh ? "កែប្រែ Post" : "Edit Post",
+    delete: kh ? "លុប Post" : "Delete Post",
+    copy: kh ? "ចម្លង Link" : "Copy Link",
+    cancel: kh ? "បោះបង់" : "Cancel",
+    save: kh ? "រក្សាទុក" : "Save Changes",
+    saving: kh ? "កំពុងរក្សាទុក..." : "Saving...",
+    confirmDelete: kh
+      ? "តើអ្នកប្រាកដថាចង់លុប Post នេះមែនទេ?"
+      : "Are you sure you want to delete this post?",
+    deleteWarning: kh
+      ? "Post នេះនឹងត្រូវលុបជាអចិន្ត្រៃយ៍។"
+      : "This post will be permanently deleted.",
+    confirm: kh ? "បាទ/ចាស លុប" : "Yes, Delete",
+    deleting: kh ? "កំពុងលុប..." : "Deleting...",
+    edited: kh ? "បានកែប្រែ" : "Edited",
+    copied: kh ? "បានចម្លង Link!" : "Link copied!",
+    emptyEdit: kh
+      ? "សូមបញ្ចូលអត្ថបទ Post។"
+      : "Please enter post content.",
+    editSuccess: kh
+      ? "កែប្រែ Post បានជោគជ័យ!"
+      : "Post updated successfully!",
+    deleteSuccess: kh
+      ? "លុប Post បានជោគជ័យ!"
+      : "Post deleted successfully!",
+    loadError: kh
+      ? "មិនអាចផ្ទុក Post បានទេ។"
+      : "Unable to load posts."
+  };
 
   const cardStyle = {
     background: "#fff",
@@ -51,10 +117,12 @@ export default function Community({ session, lang = "en" }) {
     alignItems: "center",
     justifyContent: "center",
     gap: 7,
-    cursor: "pointer"
+    cursor: "pointer",
+    fontFamily: "inherit"
   };
 
-  // GET GOOGLE PROFILE INFORMATION
+  // GOOGLE PROFILE
+
   const getGoogleProfile = () => {
     const metadata = user?.user_metadata || {};
 
@@ -75,7 +143,8 @@ export default function Community({ session, lang = "en" }) {
     return { name, avatar };
   };
 
-  // UPDATE DEFAULT PROFILE NAME
+  // SYNC PROFILE
+
   const syncProfile = async () => {
     if (!user) return;
 
@@ -119,13 +188,12 @@ export default function Community({ session, lang = "en" }) {
         .update(updates)
         .eq("id", user.id);
 
-      if (error) {
-        console.error("Profile update error:", error);
-      }
+      if (error) console.error(error);
     }
   };
 
   // LOAD POSTS
+
   const loadPosts = async () => {
     setLoading(true);
 
@@ -135,7 +203,8 @@ export default function Community({ session, lang = "en" }) {
       .order("created_at", { ascending: false });
 
     if (error) {
-      alert(error.message);
+      console.error(error);
+      alert(error.message || t.loadError);
       setLoading(false);
       return;
     }
@@ -160,19 +229,20 @@ export default function Community({ session, lang = "en" }) {
     }
 
     if (postIds.length) {
-      const likeResult = await supabase
-        .from("likes")
-        .select("*")
-        .in("post_id", postIds);
+      const [likeResult, commentResult] = await Promise.all([
+        supabase
+          .from("likes")
+          .select("*")
+          .in("post_id", postIds),
+
+        supabase
+          .from("comments")
+          .select("*")
+          .in("post_id", postIds)
+          .order("created_at", { ascending: true })
+      ]);
 
       likes = likeResult.data || [];
-
-      const commentResult = await supabase
-        .from("comments")
-        .select("*")
-        .in("post_id", postIds)
-        .order("created_at", { ascending: true });
-
       comments = commentResult.data || [];
     }
 
@@ -190,7 +260,6 @@ export default function Community({ session, lang = "en" }) {
 
       let avatarUrl = profile?.avatar_url || null;
 
-      // Use Google account information for current user
       if (post.user_id === user?.id) {
         if (
           !displayName ||
@@ -212,12 +281,8 @@ export default function Community({ session, lang = "en" }) {
           display_name: displayName,
           avatar_url: avatarUrl
         },
-        likes: likes.filter(
-          like => like.post_id === post.id
-        ),
-        comments: comments.filter(
-          comment => comment.post_id === post.id
-        )
+        likes: likes.filter(like => like.post_id === post.id),
+        comments: comments.filter(comment => comment.post_id === post.id)
       };
     });
 
@@ -226,6 +291,7 @@ export default function Community({ session, lang = "en" }) {
   };
 
   // INITIALIZE
+
   useEffect(() => {
     const initialize = async () => {
       await syncProfile();
@@ -236,6 +302,7 @@ export default function Community({ session, lang = "en" }) {
   }, [user?.id]);
 
   // MEDIA PREVIEW
+
   useEffect(() => {
     if (!mediaFile) {
       setPreview(null);
@@ -249,6 +316,7 @@ export default function Community({ session, lang = "en" }) {
   }, [mediaFile]);
 
   // SELECT MEDIA
+
   const selectMedia = (e) => {
     const file = e.target.files?.[0];
 
@@ -258,31 +326,31 @@ export default function Community({ session, lang = "en" }) {
     const isVideo = file.type.startsWith("video/");
 
     if (!isImage && !isVideo) {
-      alert(kh
-        ? "សូមជ្រើសរើសរូបភាព ឬវីដេអូប៉ុណ្ណោះ។"
-        : "Please select an image or video."
+      alert(
+        kh
+          ? "សូមជ្រើសរើសរូបភាព ឬវីដេអូប៉ុណ្ណោះ។"
+          : "Please select an image or video."
       );
-
       e.target.value = "";
       return;
     }
 
     if (isImage && file.size > MAX_IMAGE_SIZE) {
-      alert(kh
-        ? "រូបភាពធំពេក។ អតិបរមា 10MB។"
-        : "Image is too large. Maximum size is 10MB."
+      alert(
+        kh
+          ? "រូបភាពធំពេក។ អតិបរមា 10MB។"
+          : "Image is too large. Maximum size is 10MB."
       );
-
       e.target.value = "";
       return;
     }
 
     if (isVideo && file.size > MAX_VIDEO_SIZE) {
-      alert(kh
-        ? "វីដេអូធំពេក។ អតិបរមា 50MB។"
-        : "Video is too large. Maximum size is 50MB."
+      alert(
+        kh
+          ? "វីដេអូធំពេក។ អតិបរមា 50MB។"
+          : "Video is too large. Maximum size is 50MB."
       );
-
       e.target.value = "";
       return;
     }
@@ -290,7 +358,6 @@ export default function Community({ session, lang = "en" }) {
     setMediaFile(file);
   };
 
-  // REMOVE MEDIA
   const removeMedia = () => {
     setMediaFile(null);
     setPreview(null);
@@ -301,6 +368,7 @@ export default function Community({ session, lang = "en" }) {
   };
 
   // CREATE POST
+
   const createPost = async (e) => {
     e.preventDefault();
 
@@ -308,11 +376,12 @@ export default function Community({ session, lang = "en" }) {
 
     setPosting(true);
 
-    let mediaUrl = null;
-    let mediaType = null;
     let uploadedPath = null;
 
     try {
+      let mediaUrl = null;
+      let mediaType = null;
+
       if (mediaFile) {
         const extension = mediaFile.name.split(".").pop();
 
@@ -374,7 +443,142 @@ export default function Community({ session, lang = "en" }) {
     }
   };
 
+  // EDIT POST
+
+  const openEdit = (post) => {
+    setEditingPost(post);
+    setEditContent(post.content || "");
+    setActiveMenu(null);
+  };
+
+  const saveEdit = async () => {
+    if (!editingPost || !user) return;
+
+    if (!editContent.trim() && !editingPost.media_url) {
+      alert(t.emptyEdit);
+      return;
+    }
+
+    setSavingEdit(true);
+
+    const { data, error } = await supabase
+      .from("posts")
+      .update({
+        content: editContent.trim(),
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", editingPost.id)
+      .eq("user_id", user.id)
+      .select()
+      .maybeSingle();
+
+    if (error) {
+      alert(error.message);
+      setSavingEdit(false);
+      return;
+    }
+
+    if (!data) {
+      alert(
+        kh
+          ? "មិនអាចកែប្រែ Post នេះបានទេ។"
+          : "You cannot edit this post."
+      );
+      setSavingEdit(false);
+      return;
+    }
+
+    setEditingPost(null);
+    setEditContent("");
+    setSavingEdit(false);
+
+    alert(t.editSuccess);
+    await loadPosts();
+  };
+
+  // DELETE POST
+
+  const deletePost = async () => {
+    if (!deletingPost || !user) return;
+
+    setDeleting(true);
+
+    const postToDelete = deletingPost;
+
+    const { data, error } = await supabase
+      .from("posts")
+      .delete()
+      .eq("id", postToDelete.id)
+      .eq("user_id", user.id)
+      .select("id");
+
+    if (error) {
+      alert(error.message);
+      setDeleting(false);
+      return;
+    }
+
+    if (!data?.length) {
+      alert(
+        kh
+          ? "អ្នកមិនអាចលុប Post របស់អ្នកដទៃបានទេ។"
+          : "You cannot delete another user's post."
+      );
+      setDeleting(false);
+      return;
+    }
+
+    setPosts(prev => prev.filter(post => post.id !== postToDelete.id));
+    setDeletingPost(null);
+    setDeleting(false);
+
+    // Remove associated media only when it belongs to this user.
+    if (postToDelete.media_url) {
+      try {
+        const marker = `/storage/v1/object/public/${BUCKET}/`;
+        const index = postToDelete.media_url.indexOf(marker);
+
+        if (index !== -1) {
+          const path = decodeURIComponent(
+            postToDelete.media_url.slice(index + marker.length)
+          );
+
+          if (path.startsWith(`${user.id}/`)) {
+            await supabase.storage
+              .from(BUCKET)
+              .remove([path]);
+          }
+        }
+      } catch (storageError) {
+        console.warn("Media cleanup failed:", storageError);
+      }
+    }
+
+    alert(t.deleteSuccess);
+  };
+
+  // COPY POST LINK
+
+  const copyPostLink = async (post) => {
+    setActiveMenu(null);
+
+    const link =
+      `${window.location.origin}${window.location.pathname}#post-${post.id}`;
+
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedPost(post.id);
+      setTimeout(() => setCopiedPost(null), 2200);
+    } catch {
+      window.prompt(
+        kh ? "ចម្លង Link នេះ៖" : "Copy this link:",
+        link
+      );
+    }
+  };
+
   // LIKE
+
   const toggleLike = async (post) => {
     if (!user) return;
 
@@ -392,7 +596,6 @@ export default function Community({ session, lang = "en" }) {
         alert(error.message);
         return;
       }
-
     } else {
       const { error } = await supabase
         .from("likes")
@@ -411,6 +614,7 @@ export default function Community({ session, lang = "en" }) {
   };
 
   // COMMENT
+
   const addComment = async (postId) => {
     const text = commentText[postId]?.trim();
 
@@ -437,7 +641,22 @@ export default function Community({ session, lang = "en" }) {
     await loadPosts();
   };
 
+  // DATE FORMAT
+
+  const formatDate = (date) => {
+    if (!date) return "";
+
+    return new Date(date).toLocaleString(
+      kh ? "km-KH" : "en-US",
+      {
+        dateStyle: "medium",
+        timeStyle: "short"
+      }
+    );
+  };
+
   // MEDIA STYLE
+
   const mediaStyle = {
     width: "100%",
     maxHeight: MEDIA_MAX_HEIGHT,
@@ -459,13 +678,11 @@ export default function Community({ session, lang = "en" }) {
 
       <div style={{ marginBottom: 22 }}>
         <h2 style={{ marginBottom: 6 }}>
-          {kh ? "សហគមន៍ WORKSPACE" : "WORKSPACE Community"}
+          {t.community}
         </h2>
 
         <p style={{ color: "#718096", margin: 0 }}>
-          {kh
-            ? "ចែករំលែកគំនិត រូបភាព និងវីដេអូរបស់អ្នក។"
-            : "Share your ideas, photos and videos."}
+          {t.subtitle}
         </p>
       </div>
 
@@ -474,17 +691,13 @@ export default function Community({ session, lang = "en" }) {
       <form onSubmit={createPost} style={cardStyle}>
 
         <h3 style={{ marginTop: 0 }}>
-          {kh ? "បង្កើត Post ថ្មី" : "Create a post"}
+          {t.create}
         </h3>
 
         <textarea
           value={content}
           onChange={e => setContent(e.target.value)}
-          placeholder={
-            kh
-              ? "តើអ្នកចង់ចែករំលែកអ្វី?"
-              : "What would you like to share?"
-          }
+          placeholder={t.placeholder}
           rows={4}
           style={{
             width: "100%",
@@ -494,11 +707,10 @@ export default function Community({ session, lang = "en" }) {
             borderRadius: 12,
             resize: "vertical",
             fontSize: 15,
-            outlineColor: "#2864a8"
+            outlineColor: "#2864a8",
+            fontFamily: "inherit"
           }}
         />
-
-        {/* PREVIEW */}
 
         {preview && (
           <div style={{
@@ -509,7 +721,6 @@ export default function Community({ session, lang = "en" }) {
             background: "#f3f6fa",
             maxHeight: MEDIA_MAX_HEIGHT
           }}>
-
             {mediaFile.type.startsWith("image/") ? (
               <img
                 src={preview}
@@ -548,8 +759,6 @@ export default function Community({ session, lang = "en" }) {
           </div>
         )}
 
-        {/* UPLOAD BUTTONS */}
-
         <div style={{
           display: "flex",
           gap: 10,
@@ -568,7 +777,7 @@ export default function Community({ session, lang = "en" }) {
             style={buttonStyle}
           >
             <Image size={18} />
-            {kh ? "រូបភាព" : "Photo"}
+            {t.photo}
           </button>
 
           <button
@@ -582,7 +791,7 @@ export default function Community({ session, lang = "en" }) {
             style={buttonStyle}
           >
             <Video size={18} />
-            {kh ? "វីដេអូ" : "Video"}
+            {t.video}
           </button>
 
           <input
@@ -599,13 +808,9 @@ export default function Community({ session, lang = "en" }) {
           justifyContent: "flex-end",
           marginTop: 14
         }}>
-
           <button
             type="submit"
-            disabled={
-              posting ||
-              (!content.trim() && !mediaFile)
-            }
+            disabled={posting || (!content.trim() && !mediaFile)}
             style={{
               ...buttonStyle,
               background: "#174c91",
@@ -617,9 +822,7 @@ export default function Community({ session, lang = "en" }) {
               ? <Loader2 size={17} />
               : <Send size={16} />}
 
-            {posting
-              ? (kh ? "កំពុងបង្ហោះ..." : "Uploading...")
-              : (kh ? "បង្ហោះ" : "Post")}
+            {posting ? t.uploading : t.post}
           </button>
         </div>
       </form>
@@ -633,15 +836,12 @@ export default function Community({ session, lang = "en" }) {
         marginBottom: 15
       }}>
         <h3>
-          {kh ? "ព័ត៌មានថ្មីៗ" : "Latest posts"}
+          {t.latest}
         </h3>
 
-        <button
-          onClick={loadPosts}
-          style={buttonStyle}
-        >
+        <button onClick={loadPosts} style={buttonStyle}>
           <RefreshCw size={15} />
-          {kh ? "ផ្ទុកឡើងវិញ" : "Refresh"}
+          {t.refresh}
         </button>
       </div>
 
@@ -649,7 +849,7 @@ export default function Community({ session, lang = "en" }) {
 
       {loading ? (
         <p style={{ textAlign: "center", padding: 30 }}>
-          Loading posts...
+          {kh ? "កំពុងផ្ទុក..." : "Loading posts..."}
         </p>
       ) : posts.length === 0 ? (
         <div style={{
@@ -657,9 +857,7 @@ export default function Community({ session, lang = "en" }) {
           textAlign: "center",
           color: "#718096"
         }}>
-          {kh
-            ? "មិនទាន់មាន Post ទេ។ សូមបង្កើត Post ដំបូង!"
-            : "No posts yet. Be the first to share!"}
+          {t.noPosts}
         </div>
       ) : (
         posts.map(post => {
@@ -667,11 +865,25 @@ export default function Community({ session, lang = "en" }) {
             like => like.user_id === user?.id
           );
 
+          const isOwner = post.user_id === user?.id;
+
           const author =
             post.profile?.display_name || "WORKSPACE Member";
 
+          const isEdited =
+            post.updated_at &&
+            new Date(post.updated_at).getTime() -
+              new Date(post.created_at).getTime() > 1000;
+
           return (
-            <article key={post.id} style={cardStyle}>
+            <article
+              key={post.id}
+              id={`post-${post.id}`}
+              style={{
+                ...cardStyle,
+                position: "relative"
+              }}
+            >
 
               {/* AUTHOR */}
 
@@ -706,25 +918,124 @@ export default function Community({ session, lang = "en" }) {
                   </div>
                 )}
 
-                <div>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <b>{author}</b>
 
                   <div style={{
                     fontSize: 12,
-                    color: "#8a97a8"
+                    color: "#8a97a8",
+                    display: "flex",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 5
                   }}>
-                    {new Date(post.created_at).toLocaleString()}
+                    <Clock size={12} />
+                    {formatDate(post.created_at)}
+
+                    {isEdited && (
+                      <span style={{
+                        color: "#2876c4",
+                        fontWeight: 700
+                      }}>
+                        · {t.edited}
+                      </span>
+                    )}
                   </div>
                 </div>
+
+                {/* POST MENU */}
+
+                {isOwner && (
+                  <div style={{ position: "relative" }}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveMenu(
+                          activeMenu === post.id ? null : post.id
+                        )
+                      }
+                      aria-label="Post options"
+                      style={{
+                        border: 0,
+                        background: "#f3f6fa",
+                        color: "#61728a",
+                        width: 38,
+                        height: 38,
+                        borderRadius: 10,
+                        display: "grid",
+                        placeItems: "center",
+                        cursor: "pointer"
+                      }}
+                    >
+                      <MoreHorizontal size={21} />
+                    </button>
+
+                    {activeMenu === post.id && (
+                      <div style={{
+                        position: "absolute",
+                        right: 0,
+                        top: 43,
+                        width: 190,
+                        background: "#fff",
+                        border: "1px solid #e5eaf1",
+                        borderRadius: 12,
+                        boxShadow: "0 10px 30px rgba(20,40,70,.15)",
+                        zIndex: 10,
+                        padding: 6
+                      }}>
+
+                        <button
+                          type="button"
+                          onClick={() => openEdit(post)}
+                          style={menuItemStyle}
+                        >
+                          <Edit3 size={16} />
+                          {t.edit}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => copyPostLink(post)}
+                          style={menuItemStyle}
+                        >
+                          {copiedPost === post.id
+                            ? <Check size={16} />
+                            : <Copy size={16} />}
+                          {copiedPost === post.id
+                            ? t.copied
+                            : t.copy}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeletingPost(post);
+                            setActiveMenu(null);
+                          }}
+                          style={{
+                            ...menuItemStyle,
+                            color: "#d33b49"
+                          }}
+                        >
+                          <Trash2 size={16} />
+                          {t.delete}
+                        </button>
+
+                      </div>
+                    )}
+                  </div>
+                )}
+
               </div>
 
-              {/* TEXT */}
+              {/* POST CONTENT */}
 
               {post.content && (
                 <p style={{
                   whiteSpace: "pre-wrap",
                   lineHeight: 1.7,
-                  margin: "12px 0 18px"
+                  margin: "12px 0 18px",
+                  overflowWrap: "anywhere"
                 }}>
                   {post.content}
                 </p>
@@ -748,7 +1059,7 @@ export default function Community({ session, lang = "en" }) {
                   src={post.media_url}
                   controls
                   playsInline
-                  preload="auto"
+                  preload="metadata"
                   style={{
                     ...mediaStyle,
                     background: "#000"
@@ -850,10 +1161,248 @@ export default function Community({ session, lang = "en" }) {
                   </div>
                 </div>
               )}
+
             </article>
           );
         })
       )}
+
+      {/* EDIT MODAL */}
+
+      {editingPost && (
+        <div style={modalOverlayStyle}>
+          <div style={modalStyle}>
+
+            <div style={modalHeaderStyle}>
+              <h3 style={{ margin: 0 }}>
+                <Edit3 size={19} style={{ verticalAlign: "middle", marginRight: 8 }} />
+                {t.edit}
+              </h3>
+
+              <button
+                onClick={() => setEditingPost(null)}
+                disabled={savingEdit}
+                style={closeButtonStyle}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <textarea
+              autoFocus
+              value={editContent}
+              onChange={e => setEditContent(e.target.value)}
+              rows={7}
+              maxLength={5000}
+              placeholder={t.placeholder}
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                padding: 14,
+                border: "1px solid #dce3ed",
+                borderRadius: 12,
+                resize: "vertical",
+                fontSize: 15,
+                lineHeight: 1.7,
+                fontFamily: "inherit",
+                outlineColor: "#2864a8"
+              }}
+            />
+
+            {editingPost.media_url && (
+              <p style={{
+                color: "#718096",
+                fontSize: 12,
+                marginBottom: 0
+              }}>
+                {kh
+                  ? "រូបភាព ឬវីដេអូដែលបានភ្ជាប់នឹងរក្សាទុកដដែល។"
+                  : "The existing photo or video will remain attached."}
+              </p>
+            )}
+
+            <div style={modalActionsStyle}>
+              <button
+                onClick={() => setEditingPost(null)}
+                disabled={savingEdit}
+                style={cancelButtonStyle}
+              >
+                {t.cancel}
+              </button>
+
+              <button
+                onClick={saveEdit}
+                disabled={savingEdit}
+                style={primaryButtonStyle}
+              >
+                {savingEdit
+                  ? <Loader2 size={16} />
+                  : <Check size={16} />}
+                {savingEdit ? t.saving : t.save}
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* DELETE CONFIRMATION */}
+
+      {deletingPost && (
+        <div style={modalOverlayStyle}>
+          <div style={modalStyle}>
+
+            <div style={{
+              width: 52,
+              height: 52,
+              borderRadius: 15,
+              background: "#fff0f0",
+              color: "#d33b49",
+              display: "grid",
+              placeItems: "center",
+              marginBottom: 16
+            }}>
+              <Trash2 size={25} />
+            </div>
+
+            <h3 style={{ margin: "0 0 8px" }}>
+              {t.delete}
+            </h3>
+
+            <p style={{
+              color: "#718096",
+              fontSize: 14,
+              lineHeight: 1.7
+            }}>
+              {t.confirmDelete}
+              <br />
+              {t.deleteWarning}
+            </p>
+
+            <div style={modalActionsStyle}>
+              <button
+                onClick={() => setDeletingPost(null)}
+                disabled={deleting}
+                style={cancelButtonStyle}
+              >
+                {t.cancel}
+              </button>
+
+              <button
+                onClick={deletePost}
+                disabled={deleting}
+                style={{
+                  ...primaryButtonStyle,
+                  background: "#d33b49"
+                }}
+              >
+                {deleting
+                  ? <Loader2 size={16} />
+                  : <Trash2 size={16} />}
+                {deleting ? t.deleting : t.confirm}
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
+
+// MENU STYLE
+
+const menuItemStyle = {
+  width: "100%",
+  border: 0,
+  background: "#fff",
+  padding: "11px 10px",
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  textAlign: "left",
+  borderRadius: 8,
+  color: "#344761",
+  fontSize: 13,
+  fontWeight: 600,
+  cursor: "pointer",
+  fontFamily: "inherit"
+};
+
+// MODAL STYLES
+
+const modalOverlayStyle = {
+  position: "fixed",
+  inset: 0,
+  zIndex: 1000,
+  background: "rgba(12,25,45,.58)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 16
+};
+
+const modalStyle = {
+  width: "100%",
+  maxWidth: 480,
+  maxHeight: "90vh",
+  overflowY: "auto",
+  background: "#fff",
+  borderRadius: 18,
+  padding: 22,
+  boxShadow: "0 20px 60px rgba(0,0,0,.2)"
+};
+
+const modalHeaderStyle = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  marginBottom: 18
+};
+
+const closeButtonStyle = {
+  width: 36,
+  height: 36,
+  border: 0,
+  borderRadius: 10,
+  background: "#f1f4f8",
+  color: "#52647c",
+  display: "grid",
+  placeItems: "center",
+  cursor: "pointer"
+};
+
+const modalActionsStyle = {
+  display: "flex",
+  justifyContent: "flex-end",
+  gap: 10,
+  marginTop: 20,
+  flexWrap: "wrap"
+};
+
+const cancelButtonStyle = {
+  border: "1px solid #dce5f0",
+  background: "#fff",
+  color: "#61728a",
+  borderRadius: 10,
+  padding: "11px 16px",
+  fontWeight: 700,
+  cursor: "pointer",
+  fontFamily: "inherit"
+};
+
+const primaryButtonStyle = {
+  border: 0,
+  background: "#174c91",
+  color: "#fff",
+  borderRadius: 10,
+  padding: "11px 16px",
+  fontWeight: 700,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 8,
+  cursor: "pointer",
+  fontFamily: "inherit"
+};
