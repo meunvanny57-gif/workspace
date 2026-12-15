@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
+
 import {
   Home,
   Users,
@@ -24,14 +25,15 @@ import {
   ShieldCheck,
   Send,
   ChevronRight,
-  Check,
   CheckCheck,
   RefreshCw
 } from "lucide-react";
 
 import Auth from "./Auth";
 import Community from "./Community";
+import Profile from "./Profile";
 import { supabase } from "./supabase";
+
 import "./style.css";
 
 const translations = {
@@ -42,48 +44,69 @@ const translations = {
     labor: "Labor Rights AI",
     cv: "CV Builder",
     notifications: "Notifications",
+    profile: "Profile",
+
     welcome: "Your Career. Your Rights. Your Future.",
-    subtitle: "Build your career, understand your rights, and connect with opportunities in Cambodia.",
+    subtitle:
+      "Build your career, understand your rights, and connect with opportunities in Cambodia.",
+
     menu: "MENU",
     explore: "Explore Workspace",
+
     communityDesc: "Connect with professionals",
     jobsDesc: "Discover career opportunities",
     laborDesc: "Understand your labor rights",
     cvDesc: "Create your professional CV",
+
     communityTitle: "Community Feed",
     communitySubtitle: "Connect, share and grow together.",
     viewAll: "View All",
+
     askTitle: "Ask Labor Rights AI",
     askSubtitle: "Your Cambodia labor law assistant",
     askQuestion: "What would you like to know?",
     askPlaceholder: "Ask about salary, working hours, leave...",
     askButton: "Ask AI Assistant",
+
     jobsTitle: "Latest Job Opportunities",
     jobsSubtitle: "Explore opportunities in Cambodia",
     viewJobs: "View All Jobs",
+
     location: "Phnom Penh",
     fullTime: "Full-time",
-    notice: "WORKSPACE provides general information about Cambodian labor rights. For official legal advice, please consult the relevant authorities.",
+
+    notice:
+      "WORKSPACE provides general information about Cambodian labor rights. For official legal advice, please consult the relevant authorities.",
+
     comingSoon: "Coming Soon",
     logout: "Sign Out",
     search: "Search jobs, people...",
+
     footer: "Your Career. Your Rights. Your Future.",
-    post1: "Welcome to WORKSPACE Cambodia! A place to connect with professionals, share knowledge and discover new opportunities.",
-    post2: "What skills do you think are most important for young professionals in Cambodia today?",
+
+    post1:
+      "Welcome to WORKSPACE Cambodia! A place to connect with professionals, share knowledge and discover new opportunities.",
+
+    post2:
+      "What skills do you think are most important for young professionals in Cambodia today?",
+
     job1: "Marketing Executive",
     job2: "Customer Service Officer",
+
     company1: "Cambodia Digital",
     company2: "Global Solutions",
+
     mobileHome: "Home",
     mobileCommunity: "Community",
     mobileJobs: "Jobs",
     mobileProfile: "Profile",
+
     markAll: "Mark all as read",
     noNotifications: "You're all caught up!",
     loading: "Loading notifications...",
-    newNotification: "New notification",
-    refresh: "Refresh",
-    justNow: "Just now"
+    justNow: "Just now",
+    unread: "unread",
+    refresh: "Refresh"
   },
 
   km: {
@@ -93,56 +116,80 @@ const translations = {
     labor: "AI ច្បាប់ការងារ",
     cv: "បង្កើត CV",
     notifications: "ការជូនដំណឹង",
+    profile: "ប្រវត្តិរូប",
+
     welcome: "អាជីពរបស់អ្នក។ សិទ្ធិរបស់អ្នក។ អនាគតរបស់អ្នក។",
-    subtitle: "អភិវឌ្ឍអាជីព ស្វែងយល់ពីសិទ្ធិការងារ និងស្វែងរកឱកាសថ្មីៗនៅកម្ពុជា។",
+
+    subtitle:
+      "អភិវឌ្ឍអាជីព ស្វែងយល់ពីសិទ្ធិការងារ និងស្វែងរកឱកាសថ្មីៗនៅកម្ពុជា។",
+
     menu: "ម៉ឺនុយ",
     explore: "ស្វែងយល់ពី WORKSPACE",
+
     communityDesc: "ភ្ជាប់ទំនាក់ទំនងជាមួយអ្នកជំនាញ",
     jobsDesc: "ស្វែងរកឱកាសការងារថ្មីៗ",
     laborDesc: "ស្វែងយល់ពីសិទ្ធិការងាររបស់អ្នក",
     cvDesc: "បង្កើតប្រវត្តិរូបការងាររបស់អ្នក",
+
     communityTitle: "ព័ត៌មានសហគមន៍",
     communitySubtitle: "ភ្ជាប់ទំនាក់ទំនង ចែករំលែក និងរីកចម្រើនជាមួយគ្នា។",
     viewAll: "មើលទាំងអស់",
+
     askTitle: "សួរ AI អំពីសិទ្ធិការងារ",
     askSubtitle: "ជំនួយការច្បាប់ការងារកម្ពុជា",
     askQuestion: "តើអ្នកចង់ដឹងអំពីអ្វី?",
     askPlaceholder: "សួរអំពីប្រាក់ខែ ម៉ោងធ្វើការ ថ្ងៃឈប់សម្រាក...",
     askButton: "សួរ AI",
+
     jobsTitle: "ឱកាសការងារថ្មីៗ",
     jobsSubtitle: "ស្វែងរកឱកាសការងារនៅកម្ពុជា",
     viewJobs: "មើលការងារទាំងអស់",
+
     location: "ភ្នំពេញ",
     fullTime: "ពេញម៉ោង",
-    notice: "WORKSPACE ផ្ដល់ព័ត៌មានទូទៅអំពីសិទ្ធិការងារនៅកម្ពុជា។ សម្រាប់ការប្រឹក្សាផ្លូវច្បាប់ សូមទាក់ទងស្ថាប័នមានសមត្ថកិច្ច។",
+
+    notice:
+      "WORKSPACE ផ្ដល់ព័ត៌មានទូទៅអំពីសិទ្ធិការងារនៅកម្ពុជា។ សម្រាប់ការប្រឹក្សាផ្លូវច្បាប់ សូមទាក់ទងស្ថាប័នមានសមត្ថកិច្ច។",
+
     comingSoon: "នឹងមានក្នុងពេលឆាប់ៗនេះ",
     logout: "ចាកចេញ",
     search: "ស្វែងរកការងារ និងមនុស្ស...",
+
     footer: "អាជីពរបស់អ្នក។ សិទ្ធិរបស់អ្នក។ អនាគតរបស់អ្នក។",
-    post1: "សូមស្វាគមន៍មកកាន់ WORKSPACE Cambodia! កន្លែងសម្រាប់ភ្ជាប់ទំនាក់ទំនង ចែករំលែកចំណេះដឹង និងស្វែងរកឱកាសថ្មីៗ។",
-    post2: "តើអ្នកគិតថាជំនាញអ្វីខ្លះដែលសំខាន់សម្រាប់យុវជនដែលកំពុងចាប់ផ្ដើមអាជីពនៅកម្ពុជានាពេលបច្ចុប្បន្ន?",
+
+    post1:
+      "សូមស្វាគមន៍មកកាន់ WORKSPACE Cambodia! កន្លែងសម្រាប់ភ្ជាប់ទំនាក់ទំនង ចែករំលែកចំណេះដឹង និងស្វែងរកឱកាសថ្មីៗ។",
+
+    post2:
+      "តើអ្នកគិតថាជំនាញអ្វីខ្លះដែលសំខាន់សម្រាប់យុវជនដែលកំពុងចាប់ផ្ដើមអាជីពនៅកម្ពុជានាពេលបច្ចុប្បន្ន?",
+
     job1: "បុគ្គលិកទីផ្សារ",
     job2: "បុគ្គលិកសេវាអតិថិជន",
+
     company1: "Cambodia Digital",
     company2: "Global Solutions",
+
     mobileHome: "ទំព័រដើម",
     mobileCommunity: "សហគមន៍",
     mobileJobs: "ការងារ",
     mobileProfile: "គណនី",
+
     markAll: "អានទាំងអស់",
     noNotifications: "មិនមានការជូនដំណឹងថ្មីទេ!",
     loading: "កំពុងផ្ទុកការជូនដំណឹង...",
-    newNotification: "ការជូនដំណឹងថ្មី",
-    refresh: "ផ្ទុកឡើងវិញ",
-    justNow: "ទើបតែនេះ"
+    justNow: "ទើបតែនេះ",
+    unread: "មិនទាន់អាន",
+    refresh: "ផ្ទុកឡើងវិញ"
   }
 };
 
 function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
+
   const [lang, setLang] = useState("en");
   const [active, setActive] = useState("home");
+
   const [mobileMenu, setMobileMenu] = useState(false);
   const [question, setQuestion] = useState("");
 
@@ -158,14 +205,19 @@ function App() {
     item => !item.is_read
   ).length;
 
-  // AUTH SESSION
+  // =====================================
+  // AUTHENTICATION
+  // =====================================
+
   useEffect(() => {
     let mounted = true;
 
     supabase.auth.getSession().then(({ data, error }) => {
       if (!mounted) return;
 
-      if (error) console.error(error.message);
+      if (error) {
+        console.error(error.message);
+      }
 
       setSession(data?.session ?? null);
       setLoading(false);
@@ -184,11 +236,16 @@ function App() {
     };
   }, []);
 
-  // LOAD NOTIFICATIONS
+  // =====================================
+  // NOTIFICATION SYSTEM
+  // =====================================
+
   const loadNotifications = async (silent = false) => {
     if (!session?.user?.id) return;
 
-    if (!silent) setNotificationLoading(true);
+    if (!silent) {
+      setNotificationLoading(true);
+    }
 
     const { data, error } = await supabase
       .from("notifications")
@@ -215,11 +272,11 @@ function App() {
 
     let profileMap = {};
 
-    if (actorIds.length) {
+    if (actorIds.length > 0) {
       const { data: profiles, error: profileError } =
         await supabase
           .from("profiles")
-          .select("id, display_name, avatar_url")
+          .select("id,display_name,avatar_url")
           .in("id", actorIds);
 
       if (!profileError) {
@@ -242,7 +299,6 @@ function App() {
     setNotificationLoading(false);
   };
 
-  // LOAD AFTER LOGIN
   useEffect(() => {
     if (!session?.user?.id) {
       setNotifications([]);
@@ -258,9 +314,12 @@ function App() {
     return () => clearInterval(timer);
   }, [session?.user?.id]);
 
-  // CLOSE NOTIFICATION WHEN CLICKING OUTSIDE
+  // =====================================
+  // CLOSE NOTIFICATION PANEL
+  // =====================================
+
   useEffect(() => {
-    const handleOutside = (event) => {
+    const handleOutside = event => {
       if (
         notificationRef.current &&
         !notificationRef.current.contains(event.target)
@@ -278,8 +337,11 @@ function App() {
     };
   }, []);
 
-  // MARK ONE NOTIFICATION AS READ
-  const markAsRead = async (notificationId) => {
+  // =====================================
+  // MARK AS READ
+  // =====================================
+
+  const markAsRead = async notificationId => {
     const { error } = await supabase
       .from("notifications")
       .update({ is_read: true })
@@ -302,7 +364,6 @@ function App() {
     return true;
   };
 
-  // MARK ALL AS READ
   const markAllAsRead = async () => {
     if (!unreadCount) return;
 
@@ -325,15 +386,13 @@ function App() {
     );
   };
 
-  // OPEN NOTIFICATION
-  const openNotification = async (item) => {
+  const openNotification = async item => {
     if (!item.is_read) {
       await markAsRead(item.id);
     }
 
     setNotificationOpen(false);
 
-    // Current notification destinations
     if (
       item.notification_type === "like" ||
       item.notification_type === "comment" ||
@@ -351,19 +410,35 @@ function App() {
     }
   };
 
+  // =====================================
   // LOGOUT
+  // =====================================
+
   const handleLogout = async () => {
+    const confirmed = window.confirm(
+      lang === "km"
+        ? "តើអ្នកប្រាកដថាចង់ចាកចេញមែនទេ?"
+        : "Are you sure you want to sign out?"
+    );
+
+    if (!confirmed) return;
+
     const { error } = await supabase.auth.signOut();
 
     if (error) {
       alert(error.message);
-    } else {
-      setSession(null);
-      setNotifications([]);
-      setNotificationOpen(false);
-      setActive("home");
+      return;
     }
+
+    setSession(null);
+    setNotifications([]);
+    setNotificationOpen(false);
+    setActive("home");
   };
+
+  // =====================================
+  // NAVIGATION
+  // =====================================
 
   const navigation = [
     { id: "home", label: t.home, icon: Home },
@@ -371,7 +446,8 @@ function App() {
     { id: "jobs", label: t.jobs, icon: BriefcaseBusiness },
     { id: "labor", label: t.labor, icon: Scale },
     { id: "cv", label: t.cv, icon: FileText },
-    { id: "notifications", label: t.notifications, icon: Bell }
+    { id: "notifications", label: t.notifications, icon: Bell },
+    { id: "profile", label: t.profile, icon: User }
   ];
 
   const features = [
@@ -405,6 +481,10 @@ function App() {
     }
   ];
 
+  // =====================================
+  // LOADING
+  // =====================================
+
   if (loading) {
     return (
       <div className="auth-overlay">
@@ -417,8 +497,17 @@ function App() {
     );
   }
 
+  // =====================================
+  // LOGIN
+  // =====================================
+
   if (!session) {
-    return <Auth lang={lang} onLogin={() => setActive("home")} />;
+    return (
+      <Auth
+        lang={lang}
+        onLogin={() => setActive("home")}
+      />
+    );
   }
 
   const metadata = session.user?.user_metadata || {};
@@ -429,48 +518,66 @@ function App() {
     session.user?.email?.split("@")[0] ||
     "Workspace User";
 
-  const notificationIcon = (type) => {
+  // =====================================
+  // NOTIFICATION HELPERS
+  // =====================================
+
+  const notificationIcon = type => {
     if (type === "like") return <Heart size={17} />;
     if (type === "comment") return <MessageCircle size={17} />;
     if (type === "follow") return <Users size={17} />;
-    if (type === "connection_request") return <User size={17} />;
-    if (type === "connection_accepted") return <CheckCheck size={17} />;
+
+    if (type === "connection_request") {
+      return <User size={17} />;
+    }
+
+    if (type === "connection_accepted") {
+      return <CheckCheck size={17} />;
+    }
+
     return <Bell size={17} />;
   };
 
-  const notificationTitle = (item) => {
+  const notificationTitle = item => {
     const actorName =
       item.actor?.display_name ||
       (lang === "km" ? "អ្នកប្រើប្រាស់ម្នាក់" : "Someone");
 
     const messages = {
-      like: lang === "km"
-        ? `${actorName} បាន Like Post របស់អ្នក`
-        : `${actorName} liked your post`,
+      like:
+        lang === "km"
+          ? `${actorName} បាន Like Post របស់អ្នក`
+          : `${actorName} liked your post`,
 
-      comment: lang === "km"
-        ? `${actorName} បាន Comment លើ Post របស់អ្នក`
-        : `${actorName} commented on your post`,
+      comment:
+        lang === "km"
+          ? `${actorName} បាន Comment លើ Post របស់អ្នក`
+          : `${actorName} commented on your post`,
 
-      follow: lang === "km"
-        ? `${actorName} បាន Follow អ្នក`
-        : `${actorName} started following you`,
+      follow:
+        lang === "km"
+          ? `${actorName} បាន Follow អ្នក`
+          : `${actorName} started following you`,
 
-      connection_request: lang === "km"
-        ? `${actorName} បានផ្ញើសំណើ Connect`
-        : `${actorName} sent you a connection request`,
+      connection_request:
+        lang === "km"
+          ? `${actorName} បានផ្ញើសំណើ Connect`
+          : `${actorName} sent you a connection request`,
 
-      connection_accepted: lang === "km"
-        ? `${actorName} បានទទួលយក Connection របស់អ្នក`
-        : `${actorName} accepted your connection`
+      connection_accepted:
+        lang === "km"
+          ? `${actorName} បានទទួលយក Connection របស់អ្នក`
+          : `${actorName} accepted your connection`
     };
 
-    return messages[item.notification_type] ||
+    return (
+      messages[item.notification_type] ||
       item.message ||
-      item.title;
+      item.title
+    );
   };
 
-  const timeAgo = (date) => {
+  const timeAgo = date => {
     const seconds = Math.floor(
       (Date.now() - new Date(date).getTime()) / 1000
     );
@@ -494,6 +601,10 @@ function App() {
     );
   };
 
+  // =====================================
+  // MAIN APP
+  // =====================================
+
   return (
     <div className={`app ${lang === "km" ? "khmer-mode" : "english-mode"}`}>
 
@@ -503,6 +614,7 @@ function App() {
 
         <div className="brand">
           <div className="brandmark">W</div>
+
           <div>
             WORKSPACE
             <small>Cambodia</small>
@@ -518,21 +630,31 @@ function App() {
 
           <button
             className="lang"
-            onClick={() => setLang(lang === "en" ? "km" : "en")}
+            onClick={() =>
+              setLang(lang === "en" ? "km" : "en")
+            }
           >
             <Globe size={16} />
             {lang === "en" ? "KH" : "EN"}
           </button>
 
-          {/* NOTIFICATION CENTER */}
+          {/* NOTIFICATION BUTTON */}
 
-          <div className="notification-wrapper" ref={notificationRef}>
+          <div
+            className="notification-wrapper"
+            ref={notificationRef}
+          >
 
             <button
-              className={`icon-btn notification-trigger ${notificationOpen ? "notification-active" : ""}`}
+              className={`icon-btn notification-trigger ${
+                notificationOpen ? "notification-active" : ""
+              }`}
               onClick={() => {
                 setNotificationOpen(prev => !prev);
-                if (!notificationOpen) loadNotifications();
+
+                if (!notificationOpen) {
+                  loadNotifications();
+                }
               }}
               aria-label="Notifications"
               aria-expanded={notificationOpen}
@@ -552,17 +674,15 @@ function App() {
                 <div className="notification-header">
                   <div>
                     <h3>{t.notifications}</h3>
+
                     <small>
-                      {unreadCount} {lang === "km"
-                        ? "មិនទាន់អាន"
-                        : "unread"}
+                      {unreadCount} {t.unread}
                     </small>
                   </div>
 
                   <button
                     className="notification-refresh"
                     onClick={() => loadNotifications()}
-                    aria-label="Refresh notifications"
                   >
                     <RefreshCw size={16} />
                   </button>
@@ -593,28 +713,27 @@ function App() {
                     notifications.map(item => (
                       <button
                         key={item.id}
-                        className={`notification-item ${!item.is_read ? "unread" : ""}`}
+                        className={`notification-item ${
+                          !item.is_read ? "unread" : ""
+                        }`}
                         onClick={() => openNotification(item)}
                       >
-
-                        <div className={`notification-icon type-${item.notification_type || "default"}`}>
+                        <div
+                          className={`notification-icon type-${
+                            item.notification_type || "default"
+                          }`}
+                        >
                           {notificationIcon(item.notification_type)}
                         </div>
 
                         <div className="notification-content">
-                          <b>
-                            {notificationTitle(item)}
-                          </b>
-
-                          <small>
-                            {timeAgo(item.created_at)}
-                          </small>
+                          <b>{notificationTitle(item)}</b>
+                          <small>{timeAgo(item.created_at)}</small>
                         </div>
 
                         {!item.is_read && (
                           <span className="notification-dot" />
                         )}
-
                       </button>
                     ))
                   )}
@@ -648,7 +767,7 @@ function App() {
         </div>
       </header>
 
-      {/* MAIN LAYOUT */}
+      {/* LAYOUT */}
 
       <div className="layout">
 
@@ -664,7 +783,9 @@ function App() {
             return (
               <button
                 key={item.id}
-                className={`nav-item ${active === item.id ? "selected" : ""}`}
+                className={`nav-item ${
+                  active === item.id ? "selected" : ""
+                }`}
                 onClick={() => {
                   setActive(item.id);
                   setMobileMenu(false);
@@ -673,42 +794,57 @@ function App() {
                 <Icon size={18} />
                 {item.label}
 
-                {item.id === "notifications" && unreadCount > 0 && (
-                  <span className="sidebar-notification-count">
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
+                {item.id === "notifications" &&
+                  unreadCount > 0 && (
+                    <span className="sidebar-notification-count">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
               </button>
             );
           })}
 
           <div className="side-card">
             <ShieldCheck size={25} />
+
             <b>{t.labor}</b>
             <p>{t.laborDesc}</p>
+
             <button onClick={() => setActive("labor")}>
-              {t.explore} <ArrowRight size={13} />
+              {t.explore}
+              <ArrowRight size={13} />
             </button>
           </div>
 
           <div className="side-foot">
-            <User size={14} style={{ verticalAlign: "middle" }} />
+            <User size={14} />
             {" "}{displayName}
+
+            <button
+              className="sidebar-logout"
+              onClick={handleLogout}
+            >
+              <LogOut size={14} />
+              {t.logout}
+            </button>
           </div>
 
         </aside>
 
-        {/* MAIN CONTENT */}
+        {/* MAIN */}
 
         <main className="main">
+
+          {/* HOME */}
 
           {active === "home" && (
             <>
 
               <section className="welcome">
+
                 <div>
                   <div className="eyebrow">
-                    <Sparkles size={13} style={{ verticalAlign: "middle" }} />
+                    <Sparkles size={13} />
                     {" "}WORKSPACE CAMBODIA
                   </div>
 
@@ -720,9 +856,13 @@ function App() {
                   <div className="art-circle">W</div>
                   <span>CAREER • RIGHTS • FUTURE</span>
                 </div>
+
               </section>
 
+              {/* FEATURES */}
+
               <section className="feature-grid">
+
                 {features.map(feature => {
                   const Icon = feature.icon;
 
@@ -744,16 +884,24 @@ function App() {
                         <small>{feature.desc}</small>
                       </div>
 
-                      <ChevronRight size={16} className="feature-arrow" />
+                      <ChevronRight
+                        size={16}
+                        className="feature-arrow"
+                      />
                     </button>
                   );
                 })}
+
               </section>
+
+              {/* CONTENT GRID */}
 
               <div className="content-grid">
 
                 <section>
+
                   <div className="section-head">
+
                     <div>
                       <div className="eyebrow">CONNECT & GROW</div>
                       <h2>{t.communityTitle}</h2>
@@ -763,13 +911,17 @@ function App() {
                       className="text-btn"
                       onClick={() => setActive("community")}
                     >
-                      {t.viewAll} <ArrowRight size={14} />
+                      {t.viewAll}
+                      <ArrowRight size={14} />
                     </button>
+
                   </div>
 
                   <article className="post">
+
                     <div className="post-head">
                       <div className="avatar">W</div>
+
                       <div>
                         <b>WORKSPACE Cambodia</b>
                         <small>Official Community</small>
@@ -786,17 +938,23 @@ function App() {
 
                     <div className="post-actions">
                       <button onClick={() => setActive("community")}>
-                        <Heart size={15} /> Like
+                        <Heart size={15} />
+                        Like
                       </button>
+
                       <button onClick={() => setActive("community")}>
-                        <MessageCircle size={15} /> Comment
+                        <MessageCircle size={15} />
+                        Comment
                       </button>
                     </div>
+
                   </article>
 
                   <article className="post">
+
                     <div className="post-head">
                       <div className="avatar avatar-two">C</div>
+
                       <div>
                         <b>Career Discussion</b>
                         <small>Community Question</small>
@@ -807,19 +965,28 @@ function App() {
 
                     <div className="post-actions">
                       <button onClick={() => setActive("community")}>
-                        <Heart size={15} /> Like
+                        <Heart size={15} />
+                        Like
                       </button>
+
                       <button onClick={() => setActive("community")}>
-                        <MessageCircle size={15} /> Comment
+                        <MessageCircle size={15} />
+                        Comment
                       </button>
                     </div>
+
                   </article>
+
                 </section>
+
+                {/* RIGHT COLUMN */}
 
                 <section className="right-column">
 
                   <div className="ask-card">
+
                     <div className="ask-title">
+
                       <div className="ask-icon">
                         <Bot size={19} />
                       </div>
@@ -828,6 +995,7 @@ function App() {
                         <b>{t.askTitle}</b>
                         <small>{t.askSubtitle}</small>
                       </div>
+
                     </div>
 
                     <h3>{t.askQuestion}</h3>
@@ -852,62 +1020,79 @@ function App() {
                     <p className="disclaimer">
                       General information only. Not legal advice.
                     </p>
+
                   </div>
 
+                  {/* JOBS */}
+
                   <div className="jobs-card">
+
                     <div className="section-head compact">
                       <h3>{t.jobsTitle}</h3>
                     </div>
 
                     <div className="job">
+
                       <div className="company-icon">CD</div>
+
                       <div>
                         <b>{t.job1}</b>
                         <small>{t.company1}</small>
+
                         <span>
-                          <MapPin size={11} /> {t.location}
-                          <Clock size={11} /> {t.fullTime}
+                          <MapPin size={11} />
+                          {t.location}
+                          <Clock size={11} />
+                          {t.fullTime}
                         </span>
                       </div>
 
                       <button
                         className="save"
                         onClick={() => setActive("jobs")}
-                        aria-label="View job"
                       >
                         <Bookmark size={16} />
                       </button>
+
                     </div>
 
                     <div className="job">
+
                       <div className="company-icon blue">GS</div>
+
                       <div>
                         <b>{t.job2}</b>
                         <small>{t.company2}</small>
+
                         <span>
-                          <MapPin size={11} /> {t.location}
-                          <Clock size={11} /> {t.fullTime}
+                          <MapPin size={11} />
+                          {t.location}
+                          <Clock size={11} />
+                          {t.fullTime}
                         </span>
                       </div>
 
                       <button
                         className="save"
                         onClick={() => setActive("jobs")}
-                        aria-label="View job"
                       >
                         <Bookmark size={16} />
                       </button>
+
                     </div>
 
                     <button
                       className="outline-btn"
                       onClick={() => setActive("jobs")}
                     >
-                      {t.viewJobs} <ArrowRight size={14} />
+                      {t.viewJobs}
+                      <ArrowRight size={14} />
                     </button>
+
                   </div>
 
                 </section>
+
               </div>
 
               <div className="notice">
@@ -923,14 +1108,31 @@ function App() {
             </>
           )}
 
+          {/* COMMUNITY */}
+
           {active === "community" && (
-            <Community session={session} lang={lang} />
+            <Community
+              session={session}
+              lang={lang}
+            />
           )}
+
+          {/* PROFILE */}
+
+          {active === "profile" && (
+            <Profile
+              session={session}
+              lang={lang}
+            />
+          )}
+
+          {/* NOTIFICATIONS */}
 
           {active === "notifications" && (
             <section className="full-notifications">
 
               <div className="section-head">
+
                 <div>
                   <div className="eyebrow">WORKSPACE</div>
                   <h2>{t.notifications}</h2>
@@ -943,6 +1145,7 @@ function App() {
                   <RefreshCw size={15} />
                   {t.refresh}
                 </button>
+
               </div>
 
               {unreadCount > 0 && (
@@ -955,7 +1158,11 @@ function App() {
                 </button>
               )}
 
-              {notifications.length === 0 ? (
+              {notificationLoading ? (
+                <div className="notification-empty full">
+                  {t.loading}
+                </div>
+              ) : notifications.length === 0 ? (
                 <div className="notification-empty full">
                   <Bell size={32} />
                   <p>{t.noNotifications}</p>
@@ -964,10 +1171,16 @@ function App() {
                 notifications.map(item => (
                   <button
                     key={item.id}
-                    className={`notification-item full-item ${!item.is_read ? "unread" : ""}`}
+                    className={`notification-item full-item ${
+                      !item.is_read ? "unread" : ""
+                    }`}
                     onClick={() => openNotification(item)}
                   >
-                    <div className={`notification-icon type-${item.notification_type || "default"}`}>
+                    <div
+                      className={`notification-icon type-${
+                        item.notification_type || "default"
+                      }`}
+                    >
                       {notificationIcon(item.notification_type)}
                     </div>
 
@@ -986,19 +1199,33 @@ function App() {
             </section>
           )}
 
+          {/* OTHER PAGES */}
+
           {active !== "home" &&
             active !== "community" &&
+            active !== "profile" &&
             active !== "notifications" && (
+
               <div className="coming-page">
 
                 <div className="ask-icon">
-                  {active === "jobs" && <BriefcaseBusiness size={28} />}
-                  {active === "labor" && <Scale size={28} />}
-                  {active === "cv" && <FileText size={28} />}
+                  {active === "jobs" && (
+                    <BriefcaseBusiness size={28} />
+                  )}
+
+                  {active === "labor" && (
+                    <Scale size={28} />
+                  )}
+
+                  {active === "cv" && (
+                    <FileText size={28} />
+                  )}
                 </div>
 
                 <h2>
-                  {navigation.find(item => item.id === active)?.label}
+                  {navigation.find(
+                    item => item.id === active
+                  )?.label}
                 </h2>
 
                 <p>{t.comingSoon}</p>
@@ -1015,9 +1242,10 @@ function App() {
             )}
 
         </main>
+
       </div>
 
-      {/* MOBILE NAV */}
+      {/* MOBILE NAVIGATION */}
 
       <nav className="mobile-nav">
 
@@ -1051,6 +1279,7 @@ function App() {
         >
           <Bell size={19} />
           <small>{t.notifications}</small>
+
           {unreadCount > 0 && (
             <span className="mobile-notification-badge">
               {unreadCount > 99 ? "99+" : unreadCount}
@@ -1058,9 +1287,12 @@ function App() {
           )}
         </button>
 
-        <button onClick={handleLogout}>
-          <LogOut size={19} />
-          <small>{t.logout}</small>
+        <button
+          className={active === "profile" ? "active" : ""}
+          onClick={() => setActive("profile")}
+        >
+          <User size={19} />
+          <small>{t.mobileProfile}</small>
         </button>
 
       </nav>
