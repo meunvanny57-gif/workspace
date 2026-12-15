@@ -1,171 +1,325 @@
-import React, { useState } from 'react';
-import { supabase } from './supabase';
-import { Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
+import React, { useState } from ‘react’;
+import { supabase } from ‘./supabase’;
+import {
+Mail,
+Lock,
+User,
+Eye,
+EyeOff,
+ArrowLeft
+} from ‘lucide-react’;
 
-export default function Auth({ onLogin, lang = 'en' }) {
-  const [mode, setMode] = useState('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+function SocialIcon({ provider }) {
+if (provider === ‘google’) {
+return (
+);
+}
 
-  const kh = lang === 'km';
+if (provider === ‘facebook’) {
+return (
+);
+}
 
-  const signIn = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
+return (
+);
+}
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
+export default function Auth({ onLogin, lang = ‘en’ }) {
+const [mode, setMode] = useState(‘login’);
+const [email, setEmail] = useState(’’);
+const [password, setPassword] = useState(’’);
+const [name, setName] = useState(’’);
+const [showPassword, setShowPassword] = useState(false);
+const [loading, setLoading] = useState(false);
+const [message, setMessage] = useState(’’);
+const [messageType, setMessageType] = useState(‘error’);
 
-    setLoading(false);
+const kh = lang === ‘km’;
 
-    if (error) return setMessage(error.message);
-    onLogin?.(data.user);
-  };
+const words = {
+login: kh ? ‘ចូលគណនី’ : ‘Sign In’,
+signup: kh ? ‘បង្កើតគណនី’ : ‘Create Account’,
+email: kh ? ‘អាសយដ្ឋានអ៊ីមែល’ : ‘Email Address’,
+password: kh ? ‘ពាក្យសម្ងាត់’ : ‘Password’,
+name: kh ? ‘ឈ្មោះពេញ’ : ‘Full Name’,
+forgot: kh ? ‘ភ្លេចពាក្យសម្ងាត់?’ : ‘Forgot password?’,
+wait: kh ? ‘សូមរង់ចាំ…’ : ‘Please wait…’,
+google: ‘Continue with Google’,
+facebook: ‘Continue with Facebook’,
+linkedin: ‘Continue with LinkedIn’,
+or: kh ? ‘ឬ’ : ‘OR’,
+noAccount: kh ? ‘មិនទាន់មានគណនីមែនទេ?’ : “Don’t have an account?”,
+haveAccount: kh ? ‘មានគណនីរួចហើយ?’ : ‘Already have an account?’,
+signUp: kh ? ‘ចុះឈ្មោះ’ : ‘Sign Up’,
+back: kh ? ‘ត្រឡប់ទៅចូលគណនី’ : ‘Back to Sign In’,
+welcome: kh ? ‘សូមស្វាគមន៍មកវិញ’ : ‘Welcome Back’,
+create: kh ? ‘បង្កើតគណនីថ្មី’ : ‘Create Account’,
+subtitle: kh ? ‘ចូលរួមជាមួយ WORKSPACE Cambodia’ : ‘Join WORKSPACE Cambodia’
+};
 
-  const signUp = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
+const showMessage = (text, type = ‘error’) => {
+setMessage(text);
+setMessageType(type);
+};
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { display_name: name }
+const signIn = async (e) => {
+e.preventDefault();
+
+if (loading) return;
+setLoading(true);
+setMessage('');
+try {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password
+  });
+  if (error) throw error;
+  onLogin?.(data.user);
+} catch (error) {
+  showMessage(error.message || 'Login failed.');
+} finally {
+  setLoading(false);
+}
+
+};
+
+const signUp = async (e) => {
+e.preventDefault();
+
+if (loading) return;
+setLoading(true);
+setMessage('');
+try {
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      data: {
+        display_name: name.trim()
       }
-    });
-
-    setLoading(false);
-
-    if (error) return setMessage(error.message);
-
-    if (data.session) {
-      onLogin?.(data.user);
-    } else {
-      setMessage(
-        kh
-          ? 'សូមពិនិត្យ Email ដើម្បីបញ្ជាក់គណនីរបស់អ្នក។'
-          : 'Please check your email to confirm your account.'
-      );
     }
-  };
+  });
+  if (error) throw error;
+  if (data.session) {
+    onLogin?.(data.user);
+  } else {
+    showMessage(
+      kh
+        ? 'សូមពិនិត្យ Email ដើម្បីបញ្ជាក់គណនីរបស់អ្នក។'
+        : 'Please check your email to confirm your account.',
+      'success'
+    );
+  }
+} catch (error) {
+  showMessage(error.message || 'Registration failed.');
+} finally {
+  setLoading(false);
+}
 
-  const socialLogin = async (provider) => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: window.location.origin
-      }
-    });
+};
 
-    if (error) setMessage(error.message);
-  };
+const socialLogin = async (provider) => {
+if (loading) return;
 
-  return (
-    <div className="auth-overlay">
-      <div className="auth-card">
-        <div className="auth-logo">W</div>
+setLoading(true);
+setMessage('');
+try {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: window.location.origin
+    }
+  });
+  if (error) throw error;
+} catch (error) {
+  showMessage(error.message || 'Social login failed.');
+  setLoading(false);
+}
 
-        <h2>
-          {mode === 'login'
-            ? (kh ? 'សូមស្វាគមន៍មកវិញ' : 'Welcome Back')
-            : (kh ? 'បង្កើតគណនីថ្មី' : 'Create Account')}
-        </h2>
+};
 
-        <p>
-          {kh
-            ? 'ចូលរួមជាមួយ WORKSPACE Cambodia'
-            : 'Join WORKSPACE Cambodia'}
-        </p>
+const resetPassword = async () => {
+if (!email.trim()) {
+showMessage(
+kh
+? ‘សូមបញ្ចូល Email ជាមុនសិន។’
+: ‘Please enter your email address first.’
+);
+return;
+}
 
-        <button onClick={() => socialLogin('google')}>
-          🔴 Continue with Google
-        </button>
-
-        <button onClick={() => socialLogin('facebook')}>
-          🔵 Continue with Facebook
-        </button>
-
-        <button onClick={() => socialLogin('linkedin_oidc')}>
-          🔷 Continue with LinkedIn
-        </button>
-
-        <div className="auth-divider">OR</div>
-
-        <form onSubmit={mode === 'login' ? signIn : signUp}>
-          {mode === 'signup' && (
-            <label>
-              <User size={17}/>
-              <input
-                placeholder={kh ? 'ឈ្មោះពេញ' : 'Full Name'}
-                value={name}
-                onChange={e => setName(e.target.value)}
-                required
-              />
-            </label>
-          )}
-
-          <label>
-            <Mail size={17}/>
-            <input
-              type="email"
-              placeholder="Email Address"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              required
-            />
-          </label>
-
-          <label>
-            <Lock size={17}/>
-            <input
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              minLength={6}
-              required
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}
-            </button>
-          </label>
-
-          <button className="auth-submit" disabled={loading}>
-            {loading
-              ? 'Please wait...'
-              : mode === 'login'
-                ? 'Sign In'
-                : 'Create Account'}
-          </button>
-        </form>
-
-        {message && <div className="auth-message">{message}</div>}
-
-        <p className="auth-switch">
-          {mode === 'login'
-            ? "Don't have an account?"
-            : 'Already have an account?'}
-          <button
-            onClick={() => {
-              setMode(mode === 'login' ? 'signup' : 'login');
-              setMessage('');
-            }}
-          >
-            {mode === 'login' ? 'Sign Up' : 'Sign In'}
-          </button>
-        </p>
-      </div>
-    </div>
+setLoading(true);
+setMessage('');
+try {
+  const { error } = await supabase.auth.resetPasswordForEmail(
+    email.trim(),
+    {
+      redirectTo: `${window.location.origin}/`
+    }
   );
+  if (error) throw error;
+  showMessage(
+    kh
+      ? 'សូមពិនិត្យ Email ដើម្បីប្តូរពាក្យសម្ងាត់។'
+      : 'Password reset instructions have been sent to your email.',
+    'success'
+  );
+} catch (error) {
+  showMessage(error.message || 'Password reset failed.');
+} finally {
+  setLoading(false);
+}
+
+};
+
+return (
+    <div className="auth-logo">W</div>
+    <h2>
+      {mode === 'login' ? words.welcome : words.create}
+    </h2>
+    <p>{words.subtitle}</p>
+    {mode !== 'forgot' && (
+      <>
+        <button
+          type="button"
+          className="social-btn"
+          disabled={loading}
+          onClick={() => socialLogin('google')}
+        >
+          <SocialIcon provider="google" />
+          <span>{words.google}</span>
+        </button>
+        <button
+          type="button"
+          className="social-btn"
+          disabled={loading}
+          onClick={() => socialLogin('facebook')}
+        >
+          <SocialIcon provider="facebook" />
+          <span>{words.facebook}</span>
+        </button>
+        <button
+          type="button"
+          className="social-btn"
+          disabled={loading}
+          onClick={() => socialLogin('linkedin_oidc')}
+        >
+          <SocialIcon provider="linkedin" />
+          <span>{words.linkedin}</span>
+        </button>
+        <div className="auth-divider">{words.or}</div>
+      </>
+    )}
+    <form onSubmit={
+      mode === 'login' ? signIn :
+      mode === 'signup' ? signUp :
+      (e) => { e.preventDefault(); resetPassword(); }
+    }>
+      {mode === 'signup' && (
+        <label>
+          <User size={18} />
+          <input
+            type="text"
+            placeholder={words.name}
+            value={name}
+            onChange={e => setName(e.target.value)}
+            autoComplete="name"
+            required
+          />
+        </label>
+      )}
+      <label>
+        <Mail size={18} />
+        <input
+          type="email"
+          placeholder={words.email}
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          autoComplete="email"
+          required
+        />
+      </label>
+      {mode !== 'forgot' && (
+        <label>
+          <Lock size={18} />
+          <input
+            type={showPassword ? 'text' : 'password'}
+            placeholder={words.password}
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            minLength={6}
+            required
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            aria-label="Toggle password visibility"
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </label>
+      )}
+      {mode === 'login' && (
+        <button
+          type="button"
+          className="forgot-btn"
+          onClick={() => {
+            setMode('forgot');
+            setMessage('');
+          }}
+        >
+          {words.forgot}
+        </button>
+      )}
+      <button
+        type="submit"
+        className="auth-submit"
+        disabled={loading}
+      >
+        {loading
+          ? words.wait
+          : mode === 'login'
+            ? words.login
+            : mode === 'signup'
+              ? words.signup
+              : (kh ? 'ផ្ញើតំណប្តូរពាក្យសម្ងាត់' : 'Send Reset Link')
+        }
+      </button>
+    </form>
+    {message && (
+      <div className={`auth-message ${messageType}`}>
+        {message}
+      </div>
+    )}
+    {mode === 'forgot' ? (
+      <p className="auth-switch">
+        <button
+          onClick={() => {
+            setMode('login');
+            setMessage('');
+          }}
+        >
+          <ArrowLeft size={14} />
+          {words.back}
+        </button>
+      </p>
+    ) : (
+      <p className="auth-switch">
+        {mode === 'login' ? words.noAccount : words.haveAccount}
+        <button
+          onClick={() => {
+            setMode(mode === 'login' ? 'signup' : 'login');
+            setMessage('');
+            setPassword('');
+          }}
+        >
+          {mode === 'login' ? words.signUp : words.login}
+        </button>
+      </p>
+    )}
+  </div>
+</div>
+
+);
 }
