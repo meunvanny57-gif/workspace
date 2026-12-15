@@ -2909,3 +2909,59 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+/* WORKSPACE — Typography & Bottom Navigation Upgrade */
+
+@media (max-width: 600px) {
+  /* Improve overall readability */
+  body {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Bottom navigation */
+  .mobile-nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    min-height: 82px;
+    padding-top: 7px;
+  }
+
+  .mobile-nav button {
+    color: #405675;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+    gap: 6px;
+    min-height: 66px;
+  }
+
+  .mobile-nav button svg {
+    width: 25px;
+    height: 25px;
+    stroke-width: 2.2;
+  }
+
+  .mobile-nav button.active {
+    color: #2459ad;
+    font-weight: 800;
+  }
+
+  .mobile-nav button.mobile-ask-ai {
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  .mobile-nav button.mobile-ask-ai svg {
+    width: 27px;
+    height: 27px;
+    stroke-width: 2.4;
+  }
+
+  /* Improve common text contrast */
+  .main {
+    color: #1c2d4b;
+  }
+
+  .main p {
+    line-height: 1.6;
+  }
+}
