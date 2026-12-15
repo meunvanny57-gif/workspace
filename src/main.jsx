@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { createRoot } from 'react-dom/client';
+import React, { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
 import {
   Home,
   Users,
@@ -23,118 +23,142 @@ import {
   Bot,
   ShieldCheck,
   Send,
-  ChevronRight
-} from 'lucide-react';
+  ChevronRight,
+  Check,
+  CheckCheck,
+  RefreshCw
+} from "lucide-react";
 
-import Auth from './Auth';
-import Community from './Community';
-import { supabase } from './supabase';
-import './style.css';
+import Auth from "./Auth";
+import Community from "./Community";
+import { supabase } from "./supabase";
+import "./style.css";
 
 const translations = {
   en: {
-    home: 'Home',
-    community: 'Community',
-    jobs: 'Find Jobs',
-    labor: 'Labor Rights AI',
-    cv: 'CV Builder',
-    notifications: 'Notifications',
-    welcome: 'Your Career. Your Rights. Your Future.',
-    subtitle: 'Build your career, understand your rights, and connect with opportunities in Cambodia.',
-    menu: 'MENU',
-    explore: 'Explore Workspace',
-    communityDesc: 'Connect with professionals',
-    jobsDesc: 'Discover career opportunities',
-    laborDesc: 'Understand your labor rights',
-    cvDesc: 'Create your professional CV',
-    communityTitle: 'Community Feed',
-    communitySubtitle: 'Connect, share and grow together.',
-    viewAll: 'View All',
-    askTitle: 'Ask Labor Rights AI',
-    askSubtitle: 'Your Cambodia labor law assistant',
-    askQuestion: 'What would you like to know?',
-    askPlaceholder: 'Ask about salary, working hours, leave...',
-    askButton: 'Ask AI Assistant',
-    jobsTitle: 'Latest Job Opportunities',
-    jobsSubtitle: 'Explore opportunities in Cambodia',
-    viewJobs: 'View All Jobs',
-    location: 'Phnom Penh',
-    fullTime: 'Full-time',
-    notice: 'WORKSPACE provides general information about Cambodian labor rights. For official legal advice, please consult the relevant authorities.',
-    comingSoon: 'Coming Soon',
-    logout: 'Sign Out',
-    search: 'Search jobs, people...',
-    footer: 'Your Career. Your Rights. Your Future.',
-    post1: 'Welcome to WORKSPACE Cambodia! A place to connect with professionals, share knowledge and discover new opportunities.',
-    post2: 'What skills do you think are most important for young professionals in Cambodia today?',
-    job1: 'Marketing Executive',
-    job2: 'Customer Service Officer',
-    company1: 'Cambodia Digital',
-    company2: 'Global Solutions',
-    hello: 'Hello',
-    mobileHome: 'Home',
-    mobileCommunity: 'Community',
-    mobileJobs: 'Jobs',
-    mobileProfile: 'Profile'
+    home: "Home",
+    community: "Community",
+    jobs: "Find Jobs",
+    labor: "Labor Rights AI",
+    cv: "CV Builder",
+    notifications: "Notifications",
+    welcome: "Your Career. Your Rights. Your Future.",
+    subtitle: "Build your career, understand your rights, and connect with opportunities in Cambodia.",
+    menu: "MENU",
+    explore: "Explore Workspace",
+    communityDesc: "Connect with professionals",
+    jobsDesc: "Discover career opportunities",
+    laborDesc: "Understand your labor rights",
+    cvDesc: "Create your professional CV",
+    communityTitle: "Community Feed",
+    communitySubtitle: "Connect, share and grow together.",
+    viewAll: "View All",
+    askTitle: "Ask Labor Rights AI",
+    askSubtitle: "Your Cambodia labor law assistant",
+    askQuestion: "What would you like to know?",
+    askPlaceholder: "Ask about salary, working hours, leave...",
+    askButton: "Ask AI Assistant",
+    jobsTitle: "Latest Job Opportunities",
+    jobsSubtitle: "Explore opportunities in Cambodia",
+    viewJobs: "View All Jobs",
+    location: "Phnom Penh",
+    fullTime: "Full-time",
+    notice: "WORKSPACE provides general information about Cambodian labor rights. For official legal advice, please consult the relevant authorities.",
+    comingSoon: "Coming Soon",
+    logout: "Sign Out",
+    search: "Search jobs, people...",
+    footer: "Your Career. Your Rights. Your Future.",
+    post1: "Welcome to WORKSPACE Cambodia! A place to connect with professionals, share knowledge and discover new opportunities.",
+    post2: "What skills do you think are most important for young professionals in Cambodia today?",
+    job1: "Marketing Executive",
+    job2: "Customer Service Officer",
+    company1: "Cambodia Digital",
+    company2: "Global Solutions",
+    mobileHome: "Home",
+    mobileCommunity: "Community",
+    mobileJobs: "Jobs",
+    mobileProfile: "Profile",
+    markAll: "Mark all as read",
+    noNotifications: "You're all caught up!",
+    loading: "Loading notifications...",
+    newNotification: "New notification",
+    refresh: "Refresh",
+    justNow: "Just now"
   },
 
   km: {
-    home: 'ទំព័រដើម',
-    community: 'សហគមន៍',
-    jobs: 'ស្វែងរកការងារ',
-    labor: 'AI ច្បាប់ការងារ',
-    cv: 'បង្កើត CV',
-    notifications: 'ការជូនដំណឹង',
-    welcome: 'អាជីពរបស់អ្នក។ សិទ្ធិរបស់អ្នក។ អនាគតរបស់អ្នក។',
-    subtitle: 'អភិវឌ្ឍអាជីព ស្វែងយល់ពីសិទ្ធិការងារ និងស្វែងរកឱកាសថ្មីៗនៅកម្ពុជា។',
-    menu: 'ម៉ឺនុយ',
-    explore: 'ស្វែងយល់ពី WORKSPACE',
-    communityDesc: 'ភ្ជាប់ទំនាក់ទំនងជាមួយអ្នកជំនាញ',
-    jobsDesc: 'ស្វែងរកឱកាសការងារថ្មីៗ',
-    laborDesc: 'ស្វែងយល់ពីសិទ្ធិការងាររបស់អ្នក',
-    cvDesc: 'បង្កើតប្រវត្តិរូបការងាររបស់អ្នក',
-    communityTitle: 'ព័ត៌មានសហគមន៍',
-    communitySubtitle: 'ភ្ជាប់ទំនាក់ទំនង ចែករំលែក និងរីកចម្រើនជាមួយគ្នា។',
-    viewAll: 'មើលទាំងអស់',
-    askTitle: 'សួរ AI អំពីសិទ្ធិការងារ',
-    askSubtitle: 'ជំនួយការច្បាប់ការងារកម្ពុជា',
-    askQuestion: 'តើអ្នកចង់ដឹងអំពីអ្វី?',
-    askPlaceholder: 'សួរអំពីប្រាក់ខែ ម៉ោងធ្វើការ ថ្ងៃឈប់សម្រាក...',
-    askButton: 'សួរ AI',
-    jobsTitle: 'ឱកាសការងារថ្មីៗ',
-    jobsSubtitle: 'ស្វែងរកឱកាសការងារនៅកម្ពុជា',
-    viewJobs: 'មើលការងារទាំងអស់',
-    location: 'ភ្នំពេញ',
-    fullTime: 'ពេញម៉ោង',
-    notice: 'WORKSPACE ផ្ដល់ព័ត៌មានទូទៅអំពីសិទ្ធិការងារនៅកម្ពុជា។ សម្រាប់ការប្រឹក្សាផ្លូវច្បាប់ សូមទាក់ទងស្ថាប័នមានសមត្ថកិច្ច។',
-    comingSoon: 'នឹងមានក្នុងពេលឆាប់ៗនេះ',
-    logout: 'ចាកចេញ',
-    search: 'ស្វែងរកការងារ និងមនុស្ស...',
-    footer: 'អាជីពរបស់អ្នក។ សិទ្ធិរបស់អ្នក។ អនាគតរបស់អ្នក។',
-    post1: 'សូមស្វាគមន៍មកកាន់ WORKSPACE Cambodia! កន្លែងសម្រាប់ភ្ជាប់ទំនាក់ទំនង ចែករំលែកចំណេះដឹង និងស្វែងរកឱកាសថ្មីៗ។',
-    post2: 'តើអ្នកគិតថាជំនាញអ្វីខ្លះដែលសំខាន់សម្រាប់យុវជនដែលកំពុងចាប់ផ្ដើមអាជីពនៅកម្ពុជានាពេលបច្ចុប្បន្ន?',
-    job1: 'បុគ្គលិកទីផ្សារ',
-    job2: 'បុគ្គលិកសេវាអតិថិជន',
-    company1: 'Cambodia Digital',
-    company2: 'Global Solutions',
-    hello: 'សួស្ដី',
-    mobileHome: 'ទំព័រដើម',
-    mobileCommunity: 'សហគមន៍',
-    mobileJobs: 'ការងារ',
-    mobileProfile: 'គណនី'
+    home: "ទំព័រដើម",
+    community: "សហគមន៍",
+    jobs: "ស្វែងរកការងារ",
+    labor: "AI ច្បាប់ការងារ",
+    cv: "បង្កើត CV",
+    notifications: "ការជូនដំណឹង",
+    welcome: "អាជីពរបស់អ្នក។ សិទ្ធិរបស់អ្នក។ អនាគតរបស់អ្នក។",
+    subtitle: "អភិវឌ្ឍអាជីព ស្វែងយល់ពីសិទ្ធិការងារ និងស្វែងរកឱកាសថ្មីៗនៅកម្ពុជា។",
+    menu: "ម៉ឺនុយ",
+    explore: "ស្វែងយល់ពី WORKSPACE",
+    communityDesc: "ភ្ជាប់ទំនាក់ទំនងជាមួយអ្នកជំនាញ",
+    jobsDesc: "ស្វែងរកឱកាសការងារថ្មីៗ",
+    laborDesc: "ស្វែងយល់ពីសិទ្ធិការងាររបស់អ្នក",
+    cvDesc: "បង្កើតប្រវត្តិរូបការងាររបស់អ្នក",
+    communityTitle: "ព័ត៌មានសហគមន៍",
+    communitySubtitle: "ភ្ជាប់ទំនាក់ទំនង ចែករំលែក និងរីកចម្រើនជាមួយគ្នា។",
+    viewAll: "មើលទាំងអស់",
+    askTitle: "សួរ AI អំពីសិទ្ធិការងារ",
+    askSubtitle: "ជំនួយការច្បាប់ការងារកម្ពុជា",
+    askQuestion: "តើអ្នកចង់ដឹងអំពីអ្វី?",
+    askPlaceholder: "សួរអំពីប្រាក់ខែ ម៉ោងធ្វើការ ថ្ងៃឈប់សម្រាក...",
+    askButton: "សួរ AI",
+    jobsTitle: "ឱកាសការងារថ្មីៗ",
+    jobsSubtitle: "ស្វែងរកឱកាសការងារនៅកម្ពុជា",
+    viewJobs: "មើលការងារទាំងអស់",
+    location: "ភ្នំពេញ",
+    fullTime: "ពេញម៉ោង",
+    notice: "WORKSPACE ផ្ដល់ព័ត៌មានទូទៅអំពីសិទ្ធិការងារនៅកម្ពុជា។ សម្រាប់ការប្រឹក្សាផ្លូវច្បាប់ សូមទាក់ទងស្ថាប័នមានសមត្ថកិច្ច។",
+    comingSoon: "នឹងមានក្នុងពេលឆាប់ៗនេះ",
+    logout: "ចាកចេញ",
+    search: "ស្វែងរកការងារ និងមនុស្ស...",
+    footer: "អាជីពរបស់អ្នក។ សិទ្ធិរបស់អ្នក។ អនាគតរបស់អ្នក។",
+    post1: "សូមស្វាគមន៍មកកាន់ WORKSPACE Cambodia! កន្លែងសម្រាប់ភ្ជាប់ទំនាក់ទំនង ចែករំលែកចំណេះដឹង និងស្វែងរកឱកាសថ្មីៗ។",
+    post2: "តើអ្នកគិតថាជំនាញអ្វីខ្លះដែលសំខាន់សម្រាប់យុវជនដែលកំពុងចាប់ផ្ដើមអាជីពនៅកម្ពុជានាពេលបច្ចុប្បន្ន?",
+    job1: "បុគ្គលិកទីផ្សារ",
+    job2: "បុគ្គលិកសេវាអតិថិជន",
+    company1: "Cambodia Digital",
+    company2: "Global Solutions",
+    mobileHome: "ទំព័រដើម",
+    mobileCommunity: "សហគមន៍",
+    mobileJobs: "ការងារ",
+    mobileProfile: "គណនី",
+    markAll: "អានទាំងអស់",
+    noNotifications: "មិនមានការជូនដំណឹងថ្មីទេ!",
+    loading: "កំពុងផ្ទុកការជូនដំណឹង...",
+    newNotification: "ការជូនដំណឹងថ្មី",
+    refresh: "ផ្ទុកឡើងវិញ",
+    justNow: "ទើបតែនេះ"
   }
 };
 
 function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [lang, setLang] = useState('en');
-  const [active, setActive] = useState('home');
+  const [lang, setLang] = useState("en");
+  const [active, setActive] = useState("home");
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [question, setQuestion] = useState('');
+  const [question, setQuestion] = useState("");
+
+  const [notifications, setNotifications] = useState([]);
+  const [notificationLoading, setNotificationLoading] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+
+  const notificationRef = useRef(null);
 
   const t = translations[lang];
 
+  const unreadCount = notifications.filter(
+    item => !item.is_read
+  ).length;
+
+  // AUTH SESSION
   useEffect(() => {
     let mounted = true;
 
@@ -160,6 +184,174 @@ function App() {
     };
   }, []);
 
+  // LOAD NOTIFICATIONS
+  const loadNotifications = async (silent = false) => {
+    if (!session?.user?.id) return;
+
+    if (!silent) setNotificationLoading(true);
+
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("*")
+      .eq("user_id", session.user.id)
+      .order("created_at", { ascending: false })
+      .limit(30);
+
+    if (error) {
+      console.error("Notification error:", error.message);
+      setNotificationLoading(false);
+      return;
+    }
+
+    const items = data || [];
+
+    const actorIds = [
+      ...new Set(
+        items
+          .map(item => item.actor_id)
+          .filter(Boolean)
+      )
+    ];
+
+    let profileMap = {};
+
+    if (actorIds.length) {
+      const { data: profiles, error: profileError } =
+        await supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url")
+          .in("id", actorIds);
+
+      if (!profileError) {
+        profileMap = Object.fromEntries(
+          (profiles || []).map(profile => [
+            profile.id,
+            profile
+          ])
+        );
+      }
+    }
+
+    setNotifications(
+      items.map(item => ({
+        ...item,
+        actor: profileMap[item.actor_id] || null
+      }))
+    );
+
+    setNotificationLoading(false);
+  };
+
+  // LOAD AFTER LOGIN
+  useEffect(() => {
+    if (!session?.user?.id) {
+      setNotifications([]);
+      return;
+    }
+
+    loadNotifications();
+
+    const timer = setInterval(() => {
+      loadNotifications(true);
+    }, 30000);
+
+    return () => clearInterval(timer);
+  }, [session?.user?.id]);
+
+  // CLOSE NOTIFICATION WHEN CLICKING OUTSIDE
+  useEffect(() => {
+    const handleOutside = (event) => {
+      if (
+        notificationRef.current &&
+        !notificationRef.current.contains(event.target)
+      ) {
+        setNotificationOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
+  }, []);
+
+  // MARK ONE NOTIFICATION AS READ
+  const markAsRead = async (notificationId) => {
+    const { error } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("id", notificationId)
+      .eq("user_id", session.user.id);
+
+    if (error) {
+      alert(error.message);
+      return false;
+    }
+
+    setNotifications(prev =>
+      prev.map(item =>
+        item.id === notificationId
+          ? { ...item, is_read: true }
+          : item
+      )
+    );
+
+    return true;
+  };
+
+  // MARK ALL AS READ
+  const markAllAsRead = async () => {
+    if (!unreadCount) return;
+
+    const { error } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("user_id", session.user.id)
+      .eq("is_read", false);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    setNotifications(prev =>
+      prev.map(item => ({
+        ...item,
+        is_read: true
+      }))
+    );
+  };
+
+  // OPEN NOTIFICATION
+  const openNotification = async (item) => {
+    if (!item.is_read) {
+      await markAsRead(item.id);
+    }
+
+    setNotificationOpen(false);
+
+    // Current notification destinations
+    if (
+      item.notification_type === "like" ||
+      item.notification_type === "comment" ||
+      item.notification_type === "follow"
+    ) {
+      setActive("community");
+      return;
+    }
+
+    if (
+      item.notification_type === "connection_request" ||
+      item.notification_type === "connection_accepted"
+    ) {
+      setActive("notifications");
+    }
+  };
+
+  // LOGOUT
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
 
@@ -167,47 +359,49 @@ function App() {
       alert(error.message);
     } else {
       setSession(null);
-      setActive('home');
+      setNotifications([]);
+      setNotificationOpen(false);
+      setActive("home");
     }
   };
 
   const navigation = [
-    { id: 'home', label: t.home, icon: Home },
-    { id: 'community', label: t.community, icon: Users },
-    { id: 'jobs', label: t.jobs, icon: BriefcaseBusiness },
-    { id: 'labor', label: t.labor, icon: Scale },
-    { id: 'cv', label: t.cv, icon: FileText },
-    { id: 'notifications', label: t.notifications, icon: Bell }
+    { id: "home", label: t.home, icon: Home },
+    { id: "community", label: t.community, icon: Users },
+    { id: "jobs", label: t.jobs, icon: BriefcaseBusiness },
+    { id: "labor", label: t.labor, icon: Scale },
+    { id: "cv", label: t.cv, icon: FileText },
+    { id: "notifications", label: t.notifications, icon: Bell }
   ];
 
   const features = [
     {
-      id: 'community',
+      id: "community",
       title: t.community,
       desc: t.communityDesc,
       icon: Users,
-      color: '#e8f0fb'
+      color: "#e8f0fb"
     },
     {
-      id: 'jobs',
+      id: "jobs",
       title: t.jobs,
       desc: t.jobsDesc,
       icon: BriefcaseBusiness,
-      color: '#e5f4ef'
+      color: "#e5f4ef"
     },
     {
-      id: 'labor',
+      id: "labor",
       title: t.labor,
       desc: t.laborDesc,
       icon: Scale,
-      color: '#fff3e5'
+      color: "#fff3e5"
     },
     {
-      id: 'cv',
+      id: "cv",
       title: t.cv,
       desc: t.cvDesc,
       icon: FileText,
-      color: '#f0eafd'
+      color: "#f0eafd"
     }
   ];
 
@@ -224,19 +418,87 @@ function App() {
   }
 
   if (!session) {
-    return <Auth lang={lang} onLogin={() => setActive('home')} />;
+    return <Auth lang={lang} onLogin={() => setActive("home")} />;
   }
 
+  const metadata = session.user?.user_metadata || {};
+
   const displayName =
-    session.user?.user_metadata?.full_name ||
-    session.user?.user_metadata?.name ||
-    session.user?.email?.split('@')[0] ||
-    'Workspace User';
+    metadata.full_name ||
+    metadata.name ||
+    session.user?.email?.split("@")[0] ||
+    "Workspace User";
+
+  const notificationIcon = (type) => {
+    if (type === "like") return <Heart size={17} />;
+    if (type === "comment") return <MessageCircle size={17} />;
+    if (type === "follow") return <Users size={17} />;
+    if (type === "connection_request") return <User size={17} />;
+    if (type === "connection_accepted") return <CheckCheck size={17} />;
+    return <Bell size={17} />;
+  };
+
+  const notificationTitle = (item) => {
+    const actorName =
+      item.actor?.display_name ||
+      (lang === "km" ? "អ្នកប្រើប្រាស់ម្នាក់" : "Someone");
+
+    const messages = {
+      like: lang === "km"
+        ? `${actorName} បាន Like Post របស់អ្នក`
+        : `${actorName} liked your post`,
+
+      comment: lang === "km"
+        ? `${actorName} បាន Comment លើ Post របស់អ្នក`
+        : `${actorName} commented on your post`,
+
+      follow: lang === "km"
+        ? `${actorName} បាន Follow អ្នក`
+        : `${actorName} started following you`,
+
+      connection_request: lang === "km"
+        ? `${actorName} បានផ្ញើសំណើ Connect`
+        : `${actorName} sent you a connection request`,
+
+      connection_accepted: lang === "km"
+        ? `${actorName} បានទទួលយក Connection របស់អ្នក`
+        : `${actorName} accepted your connection`
+    };
+
+    return messages[item.notification_type] ||
+      item.message ||
+      item.title;
+  };
+
+  const timeAgo = (date) => {
+    const seconds = Math.floor(
+      (Date.now() - new Date(date).getTime()) / 1000
+    );
+
+    if (seconds < 60) return t.justNow;
+
+    if (seconds < 3600) {
+      return lang === "km"
+        ? `${Math.floor(seconds / 60)} នាទីមុន`
+        : `${Math.floor(seconds / 60)}m ago`;
+    }
+
+    if (seconds < 86400) {
+      return lang === "km"
+        ? `${Math.floor(seconds / 3600)} ម៉ោងមុន`
+        : `${Math.floor(seconds / 3600)}h ago`;
+    }
+
+    return new Date(date).toLocaleDateString(
+      lang === "km" ? "km-KH" : "en-US"
+    );
+  };
 
   return (
-    <div className="app">
+    <div className={`app ${lang === "km" ? "khmer-mode" : "english-mode"}`}>
 
       {/* TOPBAR */}
+
       <header className="topbar">
 
         <div className="brand">
@@ -256,19 +518,124 @@ function App() {
 
           <button
             className="lang"
-            onClick={() => setLang(lang === 'en' ? 'km' : 'en')}
+            onClick={() => setLang(lang === "en" ? "km" : "en")}
           >
             <Globe size={16} />
-            {lang === 'en' ? 'KH' : 'EN'}
+            {lang === "en" ? "KH" : "EN"}
           </button>
 
-          <button
-            className="icon-btn"
-            onClick={() => setActive('notifications')}
-            aria-label="Notifications"
-          >
-            <Bell size={17} />
-          </button>
+          {/* NOTIFICATION CENTER */}
+
+          <div className="notification-wrapper" ref={notificationRef}>
+
+            <button
+              className={`icon-btn notification-trigger ${notificationOpen ? "notification-active" : ""}`}
+              onClick={() => {
+                setNotificationOpen(prev => !prev);
+                if (!notificationOpen) loadNotifications();
+              }}
+              aria-label="Notifications"
+              aria-expanded={notificationOpen}
+            >
+              <Bell size={18} />
+
+              {unreadCount > 0 && (
+                <span className="notification-badge">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notificationOpen && (
+              <div className="notification-panel">
+
+                <div className="notification-header">
+                  <div>
+                    <h3>{t.notifications}</h3>
+                    <small>
+                      {unreadCount} {lang === "km"
+                        ? "មិនទាន់អាន"
+                        : "unread"}
+                    </small>
+                  </div>
+
+                  <button
+                    className="notification-refresh"
+                    onClick={() => loadNotifications()}
+                    aria-label="Refresh notifications"
+                  >
+                    <RefreshCw size={16} />
+                  </button>
+                </div>
+
+                {unreadCount > 0 && (
+                  <button
+                    className="mark-all-btn"
+                    onClick={markAllAsRead}
+                  >
+                    <CheckCheck size={14} />
+                    {t.markAll}
+                  </button>
+                )}
+
+                <div className="notification-list">
+
+                  {notificationLoading ? (
+                    <div className="notification-empty">
+                      {t.loading}
+                    </div>
+                  ) : notifications.length === 0 ? (
+                    <div className="notification-empty">
+                      <Bell size={28} />
+                      <p>{t.noNotifications}</p>
+                    </div>
+                  ) : (
+                    notifications.map(item => (
+                      <button
+                        key={item.id}
+                        className={`notification-item ${!item.is_read ? "unread" : ""}`}
+                        onClick={() => openNotification(item)}
+                      >
+
+                        <div className={`notification-icon type-${item.notification_type || "default"}`}>
+                          {notificationIcon(item.notification_type)}
+                        </div>
+
+                        <div className="notification-content">
+                          <b>
+                            {notificationTitle(item)}
+                          </b>
+
+                          <small>
+                            {timeAgo(item.created_at)}
+                          </small>
+                        </div>
+
+                        {!item.is_read && (
+                          <span className="notification-dot" />
+                        )}
+
+                      </button>
+                    ))
+                  )}
+
+                </div>
+
+                <button
+                  className="notification-footer"
+                  onClick={() => {
+                    setNotificationOpen(false);
+                    setActive("notifications");
+                  }}
+                >
+                  {t.viewAll}
+                  <ArrowRight size={14} />
+                </button>
+
+              </div>
+            )}
+
+          </div>
 
           <button
             className="menu-btn"
@@ -282,20 +649,22 @@ function App() {
       </header>
 
       {/* MAIN LAYOUT */}
+
       <div className="layout">
 
         {/* SIDEBAR */}
-        <aside className={`sidebar ${mobileMenu ? 'show' : ''}`}>
+
+        <aside className={`sidebar ${mobileMenu ? "show" : ""}`}>
 
           <div className="side-label">{t.menu}</div>
 
-          {navigation.map((item) => {
+          {navigation.map(item => {
             const Icon = item.icon;
 
             return (
               <button
                 key={item.id}
-                className={`nav-item ${active === item.id ? 'selected' : ''}`}
+                className={`nav-item ${active === item.id ? "selected" : ""}`}
                 onClick={() => {
                   setActive(item.id);
                   setMobileMenu(false);
@@ -303,6 +672,12 @@ function App() {
               >
                 <Icon size={18} />
                 {item.label}
+
+                {item.id === "notifications" && unreadCount > 0 && (
+                  <span className="sidebar-notification-count">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -311,30 +686,30 @@ function App() {
             <ShieldCheck size={25} />
             <b>{t.labor}</b>
             <p>{t.laborDesc}</p>
-            <button onClick={() => setActive('labor')}>
-              Explore <ArrowRight size={13} />
+            <button onClick={() => setActive("labor")}>
+              {t.explore} <ArrowRight size={13} />
             </button>
           </div>
 
           <div className="side-foot">
-            <User size={14} style={{ verticalAlign: 'middle' }} />
-            {' '}{displayName}
+            <User size={14} style={{ verticalAlign: "middle" }} />
+            {" "}{displayName}
           </div>
 
         </aside>
 
         {/* MAIN CONTENT */}
+
         <main className="main">
 
-          {active === 'home' && (
+          {active === "home" && (
             <>
-              {/* WELCOME BANNER */}
-              <section className="welcome">
 
+              <section className="welcome">
                 <div>
                   <div className="eyebrow">
-                    <Sparkles size={13} style={{ verticalAlign: 'middle' }} />
-                    {' '}WORKSPACE CAMBODIA
+                    <Sparkles size={13} style={{ verticalAlign: "middle" }} />
+                    {" "}WORKSPACE CAMBODIA
                   </div>
 
                   <h1>{t.welcome}</h1>
@@ -345,13 +720,10 @@ function App() {
                   <div className="art-circle">W</div>
                   <span>CAREER • RIGHTS • FUTURE</span>
                 </div>
-
               </section>
 
-              {/* FEATURE CARDS */}
               <section className="feature-grid">
-
-                {features.map((feature) => {
+                {features.map(feature => {
                   const Icon = feature.icon;
 
                   return (
@@ -376,13 +748,10 @@ function App() {
                     </button>
                   );
                 })}
-
               </section>
 
-              {/* CONTENT GRID */}
               <div className="content-grid">
 
-                {/* COMMUNITY FEED */}
                 <section>
                   <div className="section-head">
                     <div>
@@ -392,14 +761,13 @@ function App() {
 
                     <button
                       className="text-btn"
-                      onClick={() => setActive('community')}
+                      onClick={() => setActive("community")}
                     >
                       {t.viewAll} <ArrowRight size={14} />
                     </button>
                   </div>
 
                   <article className="post">
-
                     <div className="post-head">
                       <div className="avatar">W</div>
                       <div>
@@ -417,18 +785,16 @@ function App() {
                     </div>
 
                     <div className="post-actions">
-                      <button onClick={() => setActive('community')}>
+                      <button onClick={() => setActive("community")}>
                         <Heart size={15} /> Like
                       </button>
-                      <button onClick={() => setActive('community')}>
+                      <button onClick={() => setActive("community")}>
                         <MessageCircle size={15} /> Comment
                       </button>
                     </div>
-
                   </article>
 
                   <article className="post">
-
                     <div className="post-head">
                       <div className="avatar avatar-two">C</div>
                       <div>
@@ -440,28 +806,24 @@ function App() {
                     <p>{t.post2}</p>
 
                     <div className="post-actions">
-                      <button onClick={() => setActive('community')}>
+                      <button onClick={() => setActive("community")}>
                         <Heart size={15} /> Like
                       </button>
-                      <button onClick={() => setActive('community')}>
+                      <button onClick={() => setActive("community")}>
                         <MessageCircle size={15} /> Comment
                       </button>
                     </div>
-
                   </article>
-
                 </section>
 
-                {/* RIGHT COLUMN */}
                 <section className="right-column">
 
-                  {/* LABOR AI */}
                   <div className="ask-card">
-
                     <div className="ask-title">
                       <div className="ask-icon">
                         <Bot size={19} />
                       </div>
+
                       <div>
                         <b>{t.askTitle}</b>
                         <small>{t.askSubtitle}</small>
@@ -472,7 +834,7 @@ function App() {
 
                     <textarea
                       value={question}
-                      onChange={(e) => setQuestion(e.target.value)}
+                      onChange={e => setQuestion(e.target.value)}
                       placeholder={t.askPlaceholder}
                     />
 
@@ -480,7 +842,7 @@ function App() {
                       className="primary-btn"
                       onClick={() => {
                         if (!question.trim()) return;
-                        setActive('labor');
+                        setActive("labor");
                       }}
                     >
                       <Send size={14} />
@@ -490,12 +852,9 @@ function App() {
                     <p className="disclaimer">
                       General information only. Not legal advice.
                     </p>
-
                   </div>
 
-                  {/* JOB LISTINGS */}
                   <div className="jobs-card">
-
                     <div className="section-head compact">
                       <h3>{t.jobsTitle}</h3>
                     </div>
@@ -510,9 +869,10 @@ function App() {
                           <Clock size={11} /> {t.fullTime}
                         </span>
                       </div>
+
                       <button
                         className="save"
-                        onClick={() => setActive('jobs')}
+                        onClick={() => setActive("jobs")}
                         aria-label="View job"
                       >
                         <Bookmark size={16} />
@@ -529,9 +889,10 @@ function App() {
                           <Clock size={11} /> {t.fullTime}
                         </span>
                       </div>
+
                       <button
                         className="save"
-                        onClick={() => setActive('jobs')}
+                        onClick={() => setActive("jobs")}
                         aria-label="View job"
                       >
                         <Bookmark size={16} />
@@ -540,18 +901,15 @@ function App() {
 
                     <button
                       className="outline-btn"
-                      onClick={() => setActive('jobs')}
+                      onClick={() => setActive("jobs")}
                     >
                       {t.viewJobs} <ArrowRight size={14} />
                     </button>
-
                   </div>
 
                 </section>
-
               </div>
 
-              {/* NOTICE */}
               <div className="notice">
                 <ShieldCheck size={17} />
                 <span>{t.notice}</span>
@@ -561,75 +919,146 @@ function App() {
                 <span>© 2026 WORKSPACE Cambodia</span>
                 <span>{t.footer}</span>
               </footer>
+
             </>
           )}
 
-          {/* COMMUNITY PAGE */}
-          {active === 'community' && (
+          {active === "community" && (
             <Community session={session} lang={lang} />
           )}
 
-          {/* OTHER PAGES */}
-          {active !== 'home' && active !== 'community' && (
-            <div className="coming-page">
+          {active === "notifications" && (
+            <section className="full-notifications">
 
-              <div className="ask-icon">
-                {active === 'jobs' && <BriefcaseBusiness size={28} />}
-                {active === 'labor' && <Scale size={28} />}
-                {active === 'cv' && <FileText size={28} />}
-                {active === 'notifications' && <Bell size={28} />}
+              <div className="section-head">
+                <div>
+                  <div className="eyebrow">WORKSPACE</div>
+                  <h2>{t.notifications}</h2>
+                </div>
+
+                <button
+                  className="text-btn"
+                  onClick={() => loadNotifications()}
+                >
+                  <RefreshCw size={15} />
+                  {t.refresh}
+                </button>
               </div>
 
-              <h2>
-                {navigation.find((item) => item.id === active)?.label}
-              </h2>
+              {unreadCount > 0 && (
+                <button
+                  className="mark-all-btn"
+                  onClick={markAllAsRead}
+                >
+                  <CheckCheck size={15} />
+                  {t.markAll}
+                </button>
+              )}
 
-              <p>{t.comingSoon}</p>
+              {notifications.length === 0 ? (
+                <div className="notification-empty full">
+                  <Bell size={32} />
+                  <p>{t.noNotifications}</p>
+                </div>
+              ) : (
+                notifications.map(item => (
+                  <button
+                    key={item.id}
+                    className={`notification-item full-item ${!item.is_read ? "unread" : ""}`}
+                    onClick={() => openNotification(item)}
+                  >
+                    <div className={`notification-icon type-${item.notification_type || "default"}`}>
+                      {notificationIcon(item.notification_type)}
+                    </div>
 
-              <button
-                className="outline-btn"
-                onClick={() => setActive('home')}
-              >
-                <Home size={15} />
-                {t.home}
-              </button>
+                    <div className="notification-content">
+                      <b>{notificationTitle(item)}</b>
+                      <small>{timeAgo(item.created_at)}</small>
+                    </div>
 
-            </div>
+                    {!item.is_read && (
+                      <span className="notification-dot" />
+                    )}
+                  </button>
+                ))
+              )}
+
+            </section>
           )}
+
+          {active !== "home" &&
+            active !== "community" &&
+            active !== "notifications" && (
+              <div className="coming-page">
+
+                <div className="ask-icon">
+                  {active === "jobs" && <BriefcaseBusiness size={28} />}
+                  {active === "labor" && <Scale size={28} />}
+                  {active === "cv" && <FileText size={28} />}
+                </div>
+
+                <h2>
+                  {navigation.find(item => item.id === active)?.label}
+                </h2>
+
+                <p>{t.comingSoon}</p>
+
+                <button
+                  className="outline-btn"
+                  onClick={() => setActive("home")}
+                >
+                  <Home size={15} />
+                  {t.home}
+                </button>
+
+              </div>
+            )}
 
         </main>
       </div>
 
-      {/* MOBILE BOTTOM NAV */}
+      {/* MOBILE NAV */}
+
       <nav className="mobile-nav">
 
         <button
-          className={active === 'home' ? 'active' : ''}
-          onClick={() => setActive('home')}
+          className={active === "home" ? "active" : ""}
+          onClick={() => setActive("home")}
         >
           <Home size={19} />
           <small>{t.mobileHome}</small>
         </button>
 
         <button
-          className={active === 'community' ? 'active' : ''}
-          onClick={() => setActive('community')}
+          className={active === "community" ? "active" : ""}
+          onClick={() => setActive("community")}
         >
           <Users size={19} />
           <small>{t.mobileCommunity}</small>
         </button>
 
         <button
-          className={active === 'jobs' ? 'active' : ''}
-          onClick={() => setActive('jobs')}
+          className={active === "jobs" ? "active" : ""}
+          onClick={() => setActive("jobs")}
         >
           <BriefcaseBusiness size={19} />
           <small>{t.mobileJobs}</small>
         </button>
 
         <button
-          onClick={handleLogout}
+          className={active === "notifications" ? "active" : ""}
+          onClick={() => setActive("notifications")}
         >
+          <Bell size={19} />
+          <small>{t.notifications}</small>
+          {unreadCount > 0 && (
+            <span className="mobile-notification-badge">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </button>
+
+        <button onClick={handleLogout}>
           <LogOut size={19} />
           <small>{t.logout}</small>
         </button>
@@ -640,7 +1069,7 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(
+createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <App />
   </React.StrictMode>
